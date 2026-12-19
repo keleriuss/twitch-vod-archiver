@@ -1,10 +1,12 @@
-"""Public links, prefilled feedback and opt-in release checks."""
+"""Public links, prefilled feedback and release checks."""
 
 from __future__ import annotations
 
+import os
 import platform
 import re
 import sys
+import time
 from dataclasses import dataclass
 from urllib.parse import urlencode
 
@@ -102,6 +104,42 @@ def summary(notes, language):
              if not line.lstrip().startswith(("#", "|", "<"))]
     text = " ".join(line for line in lines if line).replace("**", "").replace("\x60", "")
     return text if len(text) <= 136 else text[:133].rsplit(" ", 1)[0] + "…"
+
+
+def claim_startup_check(root):
+    """Reserve one background attempt per portable installation per 24 hours."""
+    # Lock only the timestamp, never the application data or the network request.
+    # A failed attempt also counts. Manual checks do not use this file.
+    try:
+        marker = root / ".update-check"
+        if marker.is_symlink():
+            return False
+        with marker.open("a+b") as stamp:
+            info = os.fstat(stamp.fileno())
+            if info.st_nlink != 1 or info.st_size > 64:
+                return False
+            stamp.seek(0)
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(stamp.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(stamp, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            now = time.time()
+            try:
+                previous = float(stamp.read(64))
+            except ValueError:
+                previous = None
+            if previous is not None and 0 <= now - previous < 86400:
+                return False
+            stamp.seek(0)
+            stamp.truncate()
+            stamp.write(str(now).encode("ascii"))
+            stamp.flush()
+            return True
+    except OSError:
+        # Unwritable media or another instance already checking. Stay silent.
+        return False
 
 
 def check_update(current):

@@ -36,7 +36,7 @@ if os.name == "nt":
 
 
 VERSION = "1.1.0"
-BUILD = 69
+BUILD = 70
 
 
 def version_label():
@@ -931,6 +931,8 @@ class App:
         self.button_skin = None
         self.waiting_jobs = set()
         self._installing = False
+        self._startup_offer = False
+        self._update_pending = False
         self.launched_jobs = set()
         self.probe_generation = 0
         self.vars: dict[str, tk.StringVar] = {}
@@ -1043,6 +1045,7 @@ class App:
                 else:
                     nav.grid(row=0,column=2,columnspan=1,sticky="e",padx=0)
             self.navigation.bind("<Configure>", fit_header)
+        self._build_update_notice()
         self._build_settings(settings_page)
         self._build_schedule(schedule)
         self._build_log(logs)
@@ -1366,17 +1369,59 @@ class App:
                                           else tr("Завантаження оновлення · {0}%").format(value))
             except queue.Empty:
                 self.update_status.configure(text=self._install_text)
+                if self._startup_offer:
+                    self.notice_text.configure(text=self._install_text)
                 self.root.after(120, poll)
 
         threading.Thread(target=fetch, daemon=True).start()
         self.root.after(100, poll)
 
-    def _check_update(self):
-        if getattr(self, "_update_pending", False) or self._installing:
+    def _build_update_notice(self):
+        bar = self.update_notice = ttk.Frame(self.outer, padding=(24, 7))
+        self.notice_text = ttk.Label(bar, style="EntryTitle.TLabel")
+        self.notice_text.pack(side="left", fill="x", expand=True)
+        self.later_button = self._action(bar, tr("Пізніше"), self._dismiss_update)
+        label = "Оновити" if self.language == "uk" else "Update"
+        self.install_button = self._action(bar, label, self._install_update, primary=True, mark="refresh")
+
+    def _dismiss_update(self):
+        self._startup_offer = False
+        self.update_notice.pack_forget()
+
+    def _render_update_notice(self):
+        if not self._startup_offer:
+            self.update_notice.pack_forget()
+            return
+        if self._installing:
+            self.install_button.pack_forget()
+            self.later_button.pack_forget()
+            self.notice_text.configure(text=self._install_text)
+        else:
+            self.notice_text.configure(text=tr("Доступна версія {0}").format(self._update_result.version))
+            self.later_button.pack(side="right")
+            self.install_button.pack(side="right", padx=(0, 8))
+        self.update_notice.pack(fill="x", before=self.page_host)
+
+    def _startup_update(self):
+        # A manual check may already have started before the window settled.
+        if (not self._update_pending and not self._installing
+                and not hasattr(self, "_update_result") and about.claim_startup_check(ROOT)):
+            self._check_update(automatic=True)
+
+    def _check_update(self, *, automatic=False):
+        if self._installing:
+            return
+        if self._update_pending:
+            # Let the manual action take over the same in-flight request.
+            if not automatic:
+                self._automatic_check = False
+                self._render_update()
             return
         self._update_pending = True
-        self._update_result = None
-        self._render_update()
+        self._automatic_check = automatic
+        if not automatic:
+            self._dismiss_update()
+            self._render_update()
         results = queue.Queue()
 
         def fetch():
@@ -1393,6 +1438,11 @@ class App:
                 self.root.after(100, poll)
                 return
             self._update_pending = False
+            if self._automatic_check:
+                if not isinstance(result, about.Release):
+                    return
+                self._startup_offer = bool(updater.portable(ROOT) and result.download
+                                           and result.digest and result.size)
             self._update_result = result
             self._render_update()
 
@@ -1400,13 +1450,14 @@ class App:
         self.root.after(100, poll)
 
     def _render_update(self):
+        self._render_update_notice()
         result = getattr(self, "_update_result", None)
         self.update_links.grid_forget()
         self.update_button.grid_forget()
         self.update_action = self.update_button
         if self._installing:
             text = self._install_text
-        elif getattr(self, "_update_pending", False):
+        elif self._update_pending and not self._automatic_check:
             text = tr("Перевіряємо оновлення на GitHub…")
         elif result is False:
             text = tr("Не вдалося перевірити оновлення. Спробуйте пізніше.")
@@ -3366,4 +3417,6 @@ if __name__ == "__main__":
         if rollback:
             application.root.after(300, application._notice, tr("Оновлення"),
                 tr("Не вдалося оновити програму. Залишено попередню версію. Закрийте інші копії й повторіть спробу."))
+        if len(sys.argv) == 1:
+            application.root.after(900, application._startup_update)
         application.root.mainloop()

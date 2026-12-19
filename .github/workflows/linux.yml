@@ -44,9 +44,19 @@ jobs:
               for i in {1..30}; do
                 sleep 1
                 kill -0 "$pid"
-                if xwininfo -root -tree | grep "Twitch VOD Archiver · "; then exit 0; fi
+                if xwininfo -root -tree | grep "Twitch VOD Archiver · " && test -s .update-check; then
+                  sleep 2
+                  kill -0 "$pid"
+                  exit 0
+                fi
               done
               exit 1'
+            if [[ "$lang" == uk ]]; then
+              cp .update-check /tmp/first-check
+            else
+              cmp .update-check /tmp/first-check
+              echo "Restart throttle OK"
+            fi
           done
           cd -
           sha256sum dist-linux/*.tar.gz

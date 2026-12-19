@@ -77,3 +77,102 @@ class AboutTests(unittest.TestCase):
         get.return_value.status_code = 403
         with self.assertRaises(ValueError):
             about.check_update("1.1.0")
+
+
+class StartupChecks(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import Mock
+        import app
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.folder = Path(self.temp.name)
+        root_patch = patch.object(app, "ROOT", self.folder)
+        root_patch.start()
+        self.addCleanup(root_patch.stop)
+        self.ui = app.App.__new__(app.App)
+        self.ui._installing = self.ui._update_pending = self.ui._startup_offer = False
+        self.ui.root = Mock()
+        self.ui.update_notice = Mock()
+        self.ui._render_update = Mock()
+        self.release = about.Release("1.2.0", "", "https://github.com/test", "sha256:" + "0"*64, 123)
+        worker = patch("app.threading.Thread", side_effect=lambda target, daemon: Mock(start=target))
+        worker.start()
+        self.addCleanup(worker.stop)
+
+    def finish(self):
+        self.ui.root.after.call_args.args[1]()
+
+    def test_rolling_day_and_clock_changes(self):
+        with patch("about.time.time", side_effect=[1000, 87399.8, 87400, 300]):
+            self.assertTrue(about.claim_startup_check(self.folder))
+            self.assertFalse(about.claim_startup_check(self.folder))
+            self.assertTrue(about.claim_startup_check(self.folder))
+            self.assertTrue(about.claim_startup_check(self.folder))
+
+    def test_broken_marker_and_unwritable_directory(self):
+        stamp = self.folder / ".update-check"
+        stamp.write_text("broken")
+        self.assertTrue(about.claim_startup_check(self.folder))
+        self.assertFalse(about.claim_startup_check(self.folder / "missing"))
+
+    @patch("about.check_update")
+    def test_offline_is_silent_and_counts_as_an_attempt(self, check):
+        check.side_effect = OSError("offline")
+        self.ui._startup_update()
+        self.finish()
+        self.ui._startup_update()
+        self.ui._render_update.assert_not_called()
+        self.assertFalse(self.ui._startup_offer)
+        check.assert_called_once()
+        self.ui._check_update()
+        self.finish()
+        self.assertIs(self.ui._update_result, False)
+        self.assertEqual(check.call_count, 2)
+
+    @patch("about.check_update", return_value=None)
+    def test_no_new_version_no_notification(self, check):
+        self.ui._startup_update()
+        self.finish()
+        self.ui._render_update.assert_not_called()
+        self.assertFalse(self.ui._startup_offer)
+        self.assertFalse(self.ui._update_pending)
+
+    @patch("app.updater.portable", return_value=True)
+    @patch("about.check_update")
+    def test_offer_is_optional_and_later_retains_manual_install(self, check, portable):
+        check.return_value = self.release
+        self.ui._startup_update()
+        self.finish()
+        self.assertTrue(self.ui._startup_offer)
+        self.assertFalse(self.ui._installing)
+        self.ui._dismiss_update()
+        self.assertFalse(self.ui._startup_offer)
+        self.assertIs(self.ui._update_result, self.release)
+        self.ui.update_notice.pack_forget.assert_called_once()
+
+    @patch("app.updater.portable", return_value=True)
+    @patch("about.check_update")
+    def test_incomplete_asset_cannot_offer_an_install(self, check, portable):
+        check.return_value = about.Release("1.2.0", "", "https://github.com/test")
+        self.ui._startup_update()
+        self.finish()
+        self.assertFalse(self.ui._startup_offer)
+
+    @patch("about.check_update")
+    def test_manual_joins_running_startup_check(self, check):
+        check.return_value = self.release
+        self.ui._startup_update()
+        self.ui._check_update()
+        self.finish()
+        self.assertIs(self.ui._update_result, self.release)
+        self.assertFalse(self.ui._startup_offer)
+        check.assert_called_once()
+
+    @patch("about.check_update", return_value=None)
+    def test_manual_check_before_startup_timer(self, check):
+        self.ui._check_update()
+        self.finish()
+        self.ui._startup_update()
+        check.assert_called_once()

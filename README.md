@@ -12,7 +12,7 @@
 
 У **Налаштування → Про програму** тепер можна перевірити оновлення, повідомити про помилку й підтримати проєкт.
 
-- **Версія та оновлення.** Натисніть **Перевірити оновлення**, щоб перевірити останній стабільний випуск GitHub. Коли доступний пакунок новішої версії для вашої системи, натисніть **Оновити** й підтвердьте перезапуск. Програма звірить SHA-256, замінить власні файли й збереже налаштування, бібліотеку, сесію Telegram та чергу.
+- **Версія та оновлення.** Коли ви відкриваєте програму, вона перевіряє останній стабільний випуск GitHub не частіше ніж раз на 24 години. Під час роботи за розкладом перевірки немає. Можна вибрати **Пізніше** або будь-коли натиснути **Перевірити оновлення** вручну. Коли доступний пакунок новішої версії для вашої системи, натисніть **Оновити** й підтвердьте перезапуск. Програма звірить SHA-256, замінить власні файли й збереже налаштування, бібліотеку, сесію Telegram та чергу.
 - **Зворотний зв’язок.** Окремі форми для помилок і пропозицій відкриваються на GitHub мовою інтерфейсу. Програма підставляє версію, номер збірки й ОС. Ви перевіряєте текст і публікуєте його самостійно. Звернення публічні. Журнали та налаштування автоматично не додаються.
 - **Подяка.** Можна добровільно підтримати проєкт через [банку monobank](https://send.monobank.ua/jar/AeGTwjxReX) або відкрити [репозиторій](https://github.com/keleriuss/twitch-vod-archiver) і натиснути **Star**.
 - **Довідка.** На цій самій сторінці є посібник вибраною мовою, посилання на GitHub, ліцензія й інформація про сторонні компоненти.
@@ -92,7 +92,7 @@ Save entire Twitch recordings or clips to disk, Telegram or both. For a local vi
 
 Open **Settings → About** to check for updates, report a bug or support the project.
 
-- **Version and updates.** Click **Check for updates** to check the latest stable GitHub release. When a newer package is available for your system, click **Update** and confirm the restart. The app verifies SHA-256 and replaces its program files while keeping your settings, library, Telegram session and queue.
+- **Version and updates.** Opening the app checks GitHub for a stable release at most once every 24 hours. Scheduled jobs skip this check. Choose **Later** to dismiss the notice or use **Check for updates** manually at any time. When a newer package is available for your system, click **Update** and confirm the restart. The app verifies SHA-256 and replaces its program files while keeping your settings, library, Telegram session and queue.
 - **Feedback.** Separate GitHub forms for bugs and suggestions open in your interface language. The app fills in the version, build number and operating system. You review and submit the text yourself. Issues are public. Logs and settings are never attached automatically.
 - **Support the project.** Optionally contribute via the [monobank jar](https://send.monobank.ua/jar/AeGTwjxReX) or open the [repository](https://github.com/keleriuss/twitch-vod-archiver) and click **Star**.
 - **Help.** The same page provides the guide in your language, GitHub links, the license and third-party information.

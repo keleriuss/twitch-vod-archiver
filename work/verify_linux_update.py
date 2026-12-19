@@ -76,6 +76,61 @@ def verify(archive, root, version, rollback):
             pass
 
 
+
+def verify_startup_notice(folder):
+    """Use the release sources in an isolated working directory under Xvfb."""
+    import shutil
+
+    folder.mkdir()
+    shutil.copyfile(Path(__file__).with_name("app.py"), folder / "app.py")
+    sys.path.insert(0, str(folder))
+    import app
+    assert app.ROOT == folder
+    offer = about.Release("99.0.0", "", "https://github.com/example", "sha256:" + "1"*64, 123)
+    with patch.object(app.App, "_check_schedule"), patch.object(updater, "portable", return_value=True), \
+            patch.object(about, "check_update", return_value=offer) as check, patch.object(updater, "prepare") as fetch:
+        ui = app.App()
+        try:
+            ui._confirm = Mock(return_value=False)
+            ui._notice = Mock()
+            ui.root.update()
+            assert not ui.update_notice.winfo_ismapped()
+            ui._startup_update()
+            until = time.monotonic() + 6
+            while ui._update_pending and time.monotonic() < until:
+                ui.root.update()
+                time.sleep(0.03)
+            assert not ui._update_pending and ui._startup_offer
+            for lang in ("uk", "en"):
+                if ui.language != lang:
+                    ui._choose_language(lang)
+                ui._show_page(0)
+                for theme in ("light", "dark"):
+                    ui.theme_mode.set(theme)
+                    ui._apply_theme()
+                    for size in ("1080x680", "720x540"):
+                        ui.root.geometry(size)
+                        ui.root.update()
+                        assert ui.update_notice.winfo_ismapped() and ui.root.grab_current() is None
+                        assert ui.install_button.winfo_ismapped() and ui.later_button.winfo_ismapped()
+                        assert ui.install_button.label == ("Оновити" if lang == "uk" else "Update")
+                        assert ui.later_button.label == ("Пізніше" if lang == "uk" else "Later")
+                        assert ui.notice_text.winfo_reqwidth() <= ui.notice_text.winfo_width() + 1
+            with patch.object(ui, "_update_busy", return_value=False):
+                ui.install_button.invoke()
+                assert ui._confirm.called and not fetch.called
+            ui.later_button.invoke()
+            ui._show_page(2)
+            ui.settings_section(app.tr("Про програму"))
+            ui.root.update()
+            assert not ui.update_notice.winfo_ismapped() and ui.update_download.winfo_ismapped()
+            ui._startup_update()
+            check.assert_called_once()
+            print("Startup notice OK · UK/EN, both themes, two sizes, cancel, later and manual update")
+        finally:
+            ui.root.destroy()
+
+
 if __name__ == "__main__":
     archive = Path(sys.argv[1]).resolve()
     version = archive.name.split("-v", 1)[1].split("-", 1)[0]
@@ -86,3 +141,4 @@ if __name__ == "__main__":
             db.execute("CREATE TABLE test(value TEXT)")
         for rollback in (False, True):
             verify(archive, root, version, rollback)
+        verify_startup_notice(Path(tmp) / "notice")

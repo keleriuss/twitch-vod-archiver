@@ -284,6 +284,7 @@ ENGLISH = {
     'Події архіватора': 'Archiver events',
     'Попередження': 'Warnings',
     'Помилки': 'Errors',
+    'Пізніше': 'Later',
     'Оновити': 'Refresh',
     'За цим фільтром подій немає.': 'No events match this filter.',
     'Події з’являться після першого запуску архівації.': 'Events will appear after the first archive run.',

@@ -22,11 +22,13 @@ tar -xzf TwitchVODArchiver-v1.1.0-Linux-x86_64.tar.gz
 
 On first launch, a Ukrainian or Russian Windows language setting selects Ukrainian. Other languages select English. Change the selection in **Settings → Language**. Under **Appearance**, select a light or dark theme. Windows also offers a system theme option.
 
-The public version appears below the application name. **Settings → About** shows **Version 1.1.0 (build 69)**.
+The public version appears below the application name. **Settings → About** shows **Version 1.1.0 (build 70)**.
 
 ### About
 
-- **Check for updates** contacts GitHub for the latest stable release only when clicked. If a newer version has a verifiable package for your system, click **Update** and confirm the restart. When running from source, **Download** opens the archive in your browser. See section 10 for details.
+- **Startup check.** When you open the app, it checks GitHub for the latest stable release in the background at most once every 24 hours. Scheduled jobs skip this check. No notification appears if there is no update or GitHub is unavailable.
+- **Update** asks you to confirm installation and restart. **Later** hides the notice until the next automatic check. You can still install the available version from **Settings → About** before then.
+- **Check for updates** lets you check manually at any time. When running from source, **Download** opens the archive in your browser. See section 10 for details.
 - **Feedback** opens a draft bug report or suggestion on GitHub. The app fills in the version, build and operating system. Sign in to GitHub to submit. Issues are public. Review your text and screenshots before submitting. Leave out keys, cookies, passwords and session files. The app does not attach logs or settings.
 - **Support the project** opens the [monobank jar](https://send.monobank.ua/jar/AeGTwjxReX) or the [repository](https://github.com/keleriuss/twitch-vod-archiver). To star the project, sign in to GitHub and click **Star**. Both actions are optional.
 - Find links to the user guide in your language, GitHub, the license and third-party information at the bottom.
