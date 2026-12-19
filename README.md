@@ -1,4 +1,4 @@
-# Twitch VOD Archiver · r67
+# Twitch VOD Archiver · v1.0.0
 
 [Українська](#українська) · [English](#english)
 
@@ -12,13 +12,13 @@
 
 | Пакунок | Як запустити |
 | --- | --- |
-| [Windows x64 · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/r67/TwitchVODArchiver-Windows-x64-r67.zip) | Розпакуйте всю папку й запустіть `TwitchVODArchiver.exe`. |
-| [Linux x86-64 · TAR.GZ](https://github.com/keleriuss/twitch-vod-archiver/releases/download/r67/TwitchVODArchiver-Linux-x86_64-r67.tar.gz) | Потрібні glibc 2.36+ та X11 або XWayland. Виконайте команди нижче без `sudo`. |
-| [Вихідний код · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/r67/TwitchVODArchiver-r67-source.zip) | Код для обох систем, тести й сценарії збірки. |
-| [Контрольні суми SHA-256](https://github.com/keleriuss/twitch-vod-archiver/releases/download/r67/SHA256SUMS.txt) | Для перевірки трьох архівів вище. |
+| [Windows x64 · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.0.0/TwitchVODArchiver-v1.0.0-Windows-x64.zip) | Розпакуйте всю папку й запустіть `TwitchVODArchiver.exe`. |
+| [Linux x86-64 · TAR.GZ](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.0.0/TwitchVODArchiver-v1.0.0-Linux-x86_64.tar.gz) | Потрібні glibc 2.36+ та X11 або XWayland. Виконайте команди нижче без `sudo`. |
+| [Вихідний код · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.0.0/TwitchVODArchiver-v1.0.0-source.zip) | Код для обох систем, тести й сценарії збірки. |
+| [Контрольні суми SHA-256](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.0.0/SHA256SUMS.txt) | Для перевірки трьох архівів вище. |
 
 ```bash
-tar -xzf TwitchVODArchiver-Linux-x86_64-r67.tar.gz
+tar -xzf TwitchVODArchiver-v1.0.0-Linux-x86_64.tar.gz
 ./TwitchVODArchiver/TwitchVODArchiver
 ```
 
@@ -30,12 +30,36 @@ tar -xzf TwitchVODArchiver-Linux-x86_64-r67.tar.gz
 2. Відкрийте **Бібліотека → Додати VOD** і вставте посилання на публічний запис. Виберіть якість, повний запис або уривок. Для цього не потрібні ключі Twitch.
 3. Для публікації підключіть свій обліковий запис Telegram і виберіть канал із правом публікації. Для щоденної перевірки вкажіть логін каналу Twitch і ключі застосунку. Підказки доступні в налаштуваннях кожного сервісу.
 
-### Можливості r67
+### Можливості
 
-- Черга обробляє записи по черзі. **Зупинити** призупиняє всю чергу до натискання **Продовжити**, навіть після перезапуску.
-- Кожна готова частина проходить перевірку перед передаванням, поки нарізаються наступні. Telegram отримує альбоми до 10 відео. Підпис містить назву, дату, тривалість і номери частин.
-- Для сумісності з програвачами програма перепаковує однофайлові фрагментовані MP4 та MP4 з індексом у кінці без перекодування. Потрібне місце для тимчасової копії. Старі дописи залишаються без змін.
-- Виправлено хибне розпізнавання зміни параметрів H.264 та копіювання модулів інсталятором Linux. Поле Twitch-каналу в чистій копії порожнє. Під смугою прогресу видно поточний етап, додаткові повідомлення з’являються за потреби.
+#### Записи Twitch і файли з диска
+
+- Зберігайте повний запис або уривок за початковим і кінцевим часом. Для публічного VOD достатньо посилання. Для записів за підпискою можна підключити cookies облікового запису з доступом.
+- Задайте типову якість відео або виберіть її для конкретного запису. Для заглушених фрагментів можна спробувати відновити звук, якщо доступна відповідна аудіодоріжка.
+- Докачуйте активний VOD до завершення ефіру. Після переривання програма може продовжити завантаження зі збережених фрагментів.
+- Надсилайте в Telegram цілий локальний файл або уривок без посилання на Twitch. За бажанням прив’яжіть файл до VOD, щоб після успішного надсилання пропустити повну версію під час автоматичної перевірки.
+
+#### Збереження й бібліотека
+
+- Зберігайте записи Twitch на диску, надсилайте в Telegram або поєднуйте обидва способи. Файли архіву отримують дату й назву стріму.
+- Вибирайте окремі папки для архіву й тимчасових файлів. Програма перевіряє вільне місце та цілісність відео. За вашим вибором вона очищає тимчасові файли після підтвердження надсилання.
+- Фільтруйте бібліотеку за чергою, повними записами, уривками й помилками. Переглядайте тривалість, стан, шлях і кількість надісланих частин. Відкривайте збережені оригінали або імпортуйте дані з попередньої папки.
+- Додавайте завдання під час обробки. Черга переходить до наступного запису автоматично. Зупиняйте всю чергу й відновлюйте її вручну навіть після перезапуску. Повторюйте завдання, прибирайте їх із черги чи бібліотеки зі збереженням відео на диску.
+
+#### Публікація в Telegram
+
+- Увійдіть зі свого облікового запису й виберіть публічний або приватний канал із правом публікації. Доступні пошук у списку каналів, публічне ім’я та числовий ID.
+- Задайте цільовий і граничний розмір частин. Поки нарізаються наступні частини, програма перевіряє готові й по черзі передає їх у Telegram.
+- Один файл публікується як відео, кілька — альбомами до 10 відео. Кожен альбом з’являється після перевірки нарізки й завантаження всіх його файлів. Підпис містить назву, дату, загальну тривалість і номери частин для багаточастинного запису.
+- За потреби програма перепаковує окремий MP4 для швидкого початку відтворення без перекодування. Оригінал залишається без змін.
+- Після збою програма повторює спроби й перевіряє попередні публікації, щоб уникнути дублікатів. Передавання можна продовжити з останнього підтвердженого блока, доки Telegram зберігає його.
+
+#### Розклад і керування
+
+- Перевіряйте канал вручну або щодня за місцевим часом через Планувальник завдань Windows чи користувацький таймер systemd у Linux. Вибирайте, чи додавати наявні записи під час першої перевірки й чи докачувати активні VOD.
+- Відстежуйте поточний етап і прогрес, переглядайте журнал та результати запусків. Після тимчасової помилки запуск за розкладом повторюється до трьох разів.
+- Отримуйте сповіщення Windows про початок планового завантаження, коли вікно закрите, і повідомлення в Telegram про проблеми з автоматичною обробкою.
+- Перемикайте українську й англійську мови, світлу й темну теми. У Windows можна використовувати системну тему. У налаштуваннях є покрокові підказки для отримання ключів Twitch і Telegram.
 
 ### Оновлення й приватність
 
@@ -43,7 +67,7 @@ tar -xzf TwitchVODArchiver-Linux-x86_64-r67.tar.gz
 
 ### Перевірка та ліцензія
 
-На Windows пройшли 129 тестів. На Debian 12 пройшли 122, ще 7 стосуються Windows. Перевірено запуск обох пакунків. Тести Telegram виконано з імітацією сервісу. Відтворення нового MP4 у реальному каналі ще не перевірено.
+На Windows пройшли 130 тестів. На Debian 12 пройшли 123, ще 7 стосуються Windows. Перевірено запуск обох пакунків. Тести Telegram виконано з імітацією сервісу. Відтворення нового MP4 у реальному каналі ще не перевірено.
 
 Код архіватора поширюється за GNU GPL версії 3 (`GPL-3.0-only`), без гарантій у межах, дозволених законом. Сторонні компоненти мають власні ліцензії. Вихідні матеріали FFmpeg 8.1.4 та x264 і сценарії збірки є в `licenses/FFmpeg` для Windows та в `licenses` для Linux.
 
@@ -57,13 +81,13 @@ Save entire Twitch recordings or clips to disk, Telegram or both. For a local vi
 
 | Package | How to start |
 | --- | --- |
-| [Windows x64 · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/r67/TwitchVODArchiver-Windows-x64-r67.zip) | Extract the entire folder and run `TwitchVODArchiver.exe`. |
-| [Linux x86-64 · TAR.GZ](https://github.com/keleriuss/twitch-vod-archiver/releases/download/r67/TwitchVODArchiver-Linux-x86_64-r67.tar.gz) | Requires glibc 2.36+ and X11 or XWayland. Run the commands below without `sudo`. |
-| [Source code · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/r67/TwitchVODArchiver-r67-source.zip) | Source, tests and build scripts for both platforms. |
-| [SHA-256 checksums](https://github.com/keleriuss/twitch-vod-archiver/releases/download/r67/SHA256SUMS.txt) | Verify the three archives above. |
+| [Windows x64 · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.0.0/TwitchVODArchiver-v1.0.0-Windows-x64.zip) | Extract the entire folder and run `TwitchVODArchiver.exe`. |
+| [Linux x86-64 · TAR.GZ](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.0.0/TwitchVODArchiver-v1.0.0-Linux-x86_64.tar.gz) | Requires glibc 2.36+ and X11 or XWayland. Run the commands below without `sudo`. |
+| [Source code · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.0.0/TwitchVODArchiver-v1.0.0-source.zip) | Source, tests and build scripts for both platforms. |
+| [SHA-256 checksums](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.0.0/SHA256SUMS.txt) | Verify the three archives above. |
 
 ```bash
-tar -xzf TwitchVODArchiver-Linux-x86_64-r67.tar.gz
+tar -xzf TwitchVODArchiver-v1.0.0-Linux-x86_64.tar.gz
 ./TwitchVODArchiver/TwitchVODArchiver
 ```
 
@@ -75,12 +99,36 @@ tar -xzf TwitchVODArchiver-Linux-x86_64-r67.tar.gz
 2. Open **Library → Add VOD** and paste a public recording link. Choose the quality and either a full recording or a clip. No Twitch keys are required for this step.
 3. To post, connect your Telegram account and choose a channel where you can publish. For daily checks, enter the Twitch channel login and application credentials. Both services have setup instructions under Settings.
 
-### Features in r67
+### Features
 
-- Jobs run in sequence. **Stop** pauses the whole queue until you click **Resume**, even after restarting the app.
-- Each part is checked before uploading while the next parts are being cut. Telegram albums hold up to 10 videos. Captions include the title, date, duration and part numbers.
-- To improve playback compatibility, the app repackages single-file fragmented MP4s and MP4s with an index at the end without re-encoding. Allow space for a temporary copy. Existing posts are unchanged.
-- Fixed false H.264 parameter changes and missing modules in the Linux source installer. The Twitch channel field starts empty. The current stage appears below the progress bar, with extra messages only when needed.
+#### Twitch recordings and local files
+
+- Save a full recording or a clip by start and end time. Public VODs need only a link. For subscriber-only recordings, you can use cookies from an account with access.
+- Set a default video quality or select it per recording. For muted segments, the app can try to recover sound when the corresponding audio is available.
+- Keep downloading an active VOD until the stream ends. After an interruption, the app can continue from saved segments.
+- Send a whole local file or a clip to Telegram without a Twitch link. Optionally link the file to a VOD to skip the full recording during automatic checks after a successful upload.
+
+#### Storage and library
+
+- Save Twitch recordings to disk, send them to Telegram or do both. Archive filenames include the date and stream title.
+- Choose separate archive and temporary folders. The app checks available space and video integrity. Optionally clean up temporary files after Telegram confirms publication.
+- Filter your library by queued jobs, full recordings, clips and errors. View duration, status, file path and the number of parts sent. Open saved originals or import data from a previous folder.
+- Add jobs during processing. The queue advances automatically. Pause the entire queue and resume it manually, even after restarting. Retry jobs, remove them from the queue or delete their library entries while keeping videos on disk.
+
+#### Publishing to Telegram
+
+- Sign in with your account and select a public or private channel where you can post. Search the channel list or enter a public username or numeric ID.
+- Set target and maximum part sizes. While the next parts are being cut, the app verifies completed parts and uploads them in order.
+- A single file appears as a video. Multiple files appear in albums of up to 10 videos each. Each album is published once splitting has been verified and all its files have uploaded. Captions include the title, date, total duration and part numbers for multipart recordings.
+- When needed, the app repackages a single MP4 for faster playback startup without re-encoding. The original remains unchanged.
+- After a failure, the app retries and checks previous posts to avoid duplicates. Uploads can resume from the last acknowledged block while Telegram retains it.
+
+#### Scheduling and controls
+
+- Check a channel manually or daily at a local time using Windows Task Scheduler or a systemd user timer on Linux. Choose whether to include existing recordings on the first check and keep downloading active VODs.
+- Follow the current stage and progress, review logs and check run results. Scheduled runs retry up to three times after a temporary failure.
+- Get Windows notifications when scheduled downloads start with the window closed, and Telegram alerts about problems with automatic processing.
+- Switch between Ukrainian and English and between light and dark themes. Windows also offers a system theme option. Settings include step-by-step instructions for getting Twitch and Telegram keys.
 
 ### Updates and privacy
 
@@ -88,6 +136,6 @@ Finish processing or pause the queue, close the app and back up its folder. Keep
 
 ### Verification and license
 
-All 129 tests passed on Windows. On Debian 12, 122 passed and 7 Windows-specific tests were skipped. Both packages were launched. Telegram tests used a simulated service. Playback of the repackaged MP4 in a live channel has not been verified.
+All 130 tests passed on Windows. On Debian 12, 123 passed and 7 Windows-specific tests were skipped. Both packages were launched. Telegram tests used a simulated service. Playback of the repackaged MP4 in a live channel has not been verified.
 
 The archiver is licensed under GNU GPL version 3 only (`GPL-3.0-only`), without warranty to the extent permitted by law. Third-party components retain their own licenses. The FFmpeg 8.1.4 and x264 sources and build scripts are under `licenses/FFmpeg` on Windows and `licenses` on Linux.

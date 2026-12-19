@@ -1,6 +1,6 @@
-# Twitch VOD Archiver r67 · User guide
+# Twitch VOD Archiver v1.0.0 · User guide
 
-[Українська](README.md) · [Download r67](https://github.com/keleriuss/twitch-vod-archiver/releases/tag/r67)
+[Українська](README.md) · [Download v1.0.0](https://github.com/keleriuss/twitch-vod-archiver/releases/tag/v1.0.0)
 
 ## 1. Save your first recording without posting it
 
@@ -11,16 +11,18 @@
 
 ## 2. Startup and language
 
-**Windows x64.** Extract all of `TwitchVODArchiver-Windows-x64-r67.zip` and run `TwitchVODArchiver.exe`. Drag the window by the title or an empty area of the top bar. The window controls are on the same bar.
+**Windows x64.** Extract all of `TwitchVODArchiver-v1.0.0-Windows-x64.zip` and run `TwitchVODArchiver.exe`. Drag the window by the title or an empty area of the top bar. The window controls are on the same bar.
 
 **Linux x86-64.** You need glibc 2.36 or later and X11 or XWayland. From your downloads directory, run the following commands without `sudo`. To open saved files, install `xdg-open` and set a default video player.
 
 ```bash
-tar -xzf TwitchVODArchiver-Linux-x86_64-r67.tar.gz
+tar -xzf TwitchVODArchiver-v1.0.0-Linux-x86_64.tar.gz
 ./TwitchVODArchiver/TwitchVODArchiver
 ```
 
 On first launch, a Ukrainian or Russian Windows language setting selects Ukrainian. Other languages select English. Change the selection in **Settings → Language**. Under **Appearance**, select a light or dark theme. Windows also offers a system theme option.
+
+The public version appears below the application name. **Settings → Language** shows the full identifier. For this release it reads **Version 1.0.0 (build 67)**.
 
 ## 3. Disk storage and temporary files
 
@@ -57,7 +59,7 @@ Settings are saved when you start an archive job, sign in successfully with a ch
 Adding a job opens **Library → In queue**. If the archiver is busy, the next recording starts after the current one. You can close the window and leave the computer on. Closing the window does not stop background processing.
 
 - **Stop** next to the progress bar pauses the entire queue, including new jobs. Restarting the app, checking the channel manually or running a scheduled check does not clear the pause. Files remain on disk.
-- **Resume** returns to the interrupted recording first, then the rest of the queue. The app validates a completed split and repeats an unfinished one. Uploads resume after the last confirmed block while Telegram still accepts the saved blocks. Expired blocks may require uploading that part again. Positions from r43 and earlier cannot be restored.
+- **Resume** returns to the interrupted recording first, then the rest of the queue. The app validates a completed split and repeats an unfinished one. Uploads resume after the last confirmed block while Telegram still accepts the saved blocks. Expired blocks may require uploading that part again.
 - **Remove from queue** keeps the item in the library. **Retry** queues it again. **Delete from library** removes it from the queue and the list after confirmation. Video files remain on disk. Pause the queue or wait for active processing to finish before deleting an entry.
 
 ## 7. How Telegram receives videos
@@ -98,7 +100,7 @@ The progress bar shows a percentage when available. The current stage and last u
 | Job is waiting | Check whether another video is active or the entire queue is paused. Click **Resume** if available. Review the log before adding the same recording again. |
 | **Unavailable** | Check your access to the Twitch VOD. If the recording has disappeared, previously prepared local parts may still be usable. |
 | **Invalid** | Two failed checks of fresh downloads remove the recording from the automatic queue. Check the source, free space and log, then click **Retry**. Inspect a damaged archive original manually. |
-| Telegram cannot play an older video | Check the local file. The r67 repackaging step applies to new uploads. Use a separate test channel to verify playback. Sending again does not replace an earlier post. |
+| Telegram cannot play an older video | Check the local file. The repackaging step applies to new uploads. Use a separate test channel to verify playback. Sending again does not replace an earlier post. |
 
 Before processing, the app checks FFmpeg and FFprobe and, when using Telegram, sign-in and channel access. If a stream segment remains unavailable after retries, the download stops. FFprobe reads metadata and FFmpeg checks video and audio through the end. When Twitch provides a duration, a full recording may differ by 1% or 10 seconds, whichever is greater. An invalid temporary download may be removed.
 
@@ -129,7 +131,7 @@ sudo apt install python3 python3-tk python3-venv ffmpeg xdg-utils
 
 On Fedora, use `sudo dnf install python3 python3-tkinter ffmpeg-free xdg-utils`. Check for libx264 support for local clips. On Arch, use `sudo pacman -Syu python python-virtualenv sqlite tk ffmpeg xdg-utils`.
 
-Extract `TwitchVODArchiver-r67-source.zip`. Run the command below from the extracted project root without `sudo`. The installer creates a virtual environment and an application menu entry. You can also use the launch command it prints.
+Extract `TwitchVODArchiver-v1.0.0-source.zip`. Run the command below from the extracted project root without `sudo`. The installer creates a virtual environment and an application menu entry. You can also use the launch command it prints.
 
 ```bash
 python3 work/install_linux.py
@@ -139,6 +141,6 @@ The default application and data directory is `${XDG_DATA_HOME:-$HOME/.local/sha
 
 ## 12. License and sources
 
-Twitch VOD Archiver is licensed under GNU GPL version 3 only (`GPL-3.0-only`), without warranty to the extent permitted by law. See LICENSE for the full terms. The [r67 release page](https://github.com/keleriuss/twitch-vod-archiver/releases/tag/r67) includes `TwitchVODArchiver-r67-source.zip` with the application source and build instructions alongside the binaries.
+Twitch VOD Archiver is licensed under GNU GPL version 3 only (`GPL-3.0-only`), without warranty to the extent permitted by law. See LICENSE for the full terms. The [v1.0.0 release page](https://github.com/keleriuss/twitch-vod-archiver/releases/tag/v1.0.0) includes `TwitchVODArchiver-v1.0.0-source.zip` with the application source and build instructions alongside the binaries.
 
 Third-party components retain their own licenses. Find the FFmpeg 8.1.4 and x264 source archives, license notices and build script in `licenses/FFmpeg` on Windows and `licenses` on Linux.
