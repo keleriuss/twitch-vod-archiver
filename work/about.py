@@ -47,6 +47,8 @@ class Release:
     version: str
     notes: str
     download: str | None
+    digest: str | None = None
+    size: int = 0
 
     @property
     def url(self):
@@ -73,14 +75,19 @@ def parse_release(data, current):
     download = f"{REPO}/releases/download/{tag}/{filename}"
     # Only offer our exact platform archive on the expected repository.
     assets = data.get("assets")
-    if (platform.machine().lower() not in ("amd64", "x86_64") or sys.platform not in ("win32", "linux")
-            or not isinstance(assets, list) or not any(
-                isinstance(item, dict) and item.get("name") == filename
-                and item.get("browser_download_url") == download and item.get("state") == "uploaded"
-                for item in assets)):
-        download = None
+    asset = None
+    if (platform.machine().lower() in ("amd64", "x86_64") and sys.platform in ("win32", "linux")
+            and isinstance(assets, list)):
+        asset = next((item for item in assets if isinstance(item, dict)
+                      and item.get("name") == filename and item.get("browser_download_url") == download
+                      and item.get("state") == "uploaded"), None)
     body = data.get("body")
-    return Release(version, body[:100000] if isinstance(body, str) else "", download)
+    digest = asset.get("digest") if asset else None
+    size = asset.get("size") if asset else None
+    if not isinstance(digest, str) or not re.fullmatch("sha256:[0-9a-f]{64}", digest):
+        digest = None
+    return Release(version, body[:100000] if isinstance(body, str) else "", download if asset else None,
+                   digest, size if type(size) is int and size > 0 else 0)
 
 
 def summary(notes, language):

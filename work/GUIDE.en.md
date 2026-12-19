@@ -22,11 +22,11 @@ tar -xzf TwitchVODArchiver-v1.1.0-Linux-x86_64.tar.gz
 
 On first launch, a Ukrainian or Russian Windows language setting selects Ukrainian. Other languages select English. Change the selection in **Settings → Language**. Under **Appearance**, select a light or dark theme. Windows also offers a system theme option.
 
-The public version appears below the application name. **Settings → About** shows **Version 1.1.0 (build 68)**.
+The public version appears below the application name. **Settings → About** shows **Version 1.1.0 (build 69)**.
 
 ### About
 
-- **Check for updates** requests the latest stable version from GitHub only when you click it. If a newer release exists, you will see its version, a short summary when available and a link to the release. If a matching package exists for your platform, **Download** opens it in your browser. The app never installs updates automatically. Read section 10 before replacing files.
+- **Check for updates** contacts GitHub for the latest stable release only when clicked. If a newer version has a verifiable package for your system, click **Update** and confirm the restart. When running from source, **Download** opens the archive in your browser. See section 10 for details.
 - **Feedback** opens a draft bug report or suggestion on GitHub. The app fills in the version, build and operating system. Sign in to GitHub to submit. Issues are public. Review your text and screenshots before submitting. Leave out keys, cookies, passwords and session files. The app does not attach logs or settings.
 - **Support the project** opens the [monobank jar](https://send.monobank.ua/jar/AeGTwjxReX) or the [repository](https://github.com/keleriuss/twitch-vod-archiver). To star the project, sign in to GitHub and click **Star**. Both actions are optional.
 - Find links to the user guide in your language, GitHub, the license and third-party information at the bottom.
@@ -115,7 +115,13 @@ Telegram error notifications default to on for new configurations. They cover th
 
 ## 10. Backup and updates
 
-Version 1.0.0 has no update button. Download v1.1.0 from the release page. From version 1.1.0 onward, use **Settings → About → Check for updates**. If the check is unavailable, verify your connection or open the [release list](https://github.com/keleriuss/twitch-vod-archiver/releases).
+Wait for processing to finish or click **Stop** and wait for the queue to pause. Close other copies of the app. Open **Settings → About → Check for updates**. When a newer version is available, click **Update** and confirm the restart.
+
+The app downloads the archive from GitHub, checks its size and SHA-256 digest and replaces the program files in the same folder. Settings, library, Telegram session, queue and videos stay in place. A paused queue waits for **Resume**. If the new version fails to start, the app attempts to restore the previous one.
+
+### Manual updates
+
+Use this method to switch from v1.0.0 or the original build 68, or when **Update** is unavailable. Open the [release list](https://github.com/keleriuss/twitch-vod-archiver/releases) and download the archive for your system. The check compares public versions, so it will not offer another build of the same version.
 
 1. Wait for processing to finish or click **Stop** and wait for the pause to be confirmed. Close the app. Make sure the background process has exited. Back up the entire folder and any external video directories.
 2. Update the executable, the `bin`, `_internal` and `licenses` folders and the documentation. On Linux, also update `fonts`. Preserve the private data listed below. Do not run two copies with the same jobs.

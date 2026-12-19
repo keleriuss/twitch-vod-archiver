@@ -28,7 +28,7 @@ class QueueChecks(unittest.TestCase):
         self.enterContext(patch.multiple(
             app, ROOT=root, REQUESTS=core.REQUEST_DIR, LOG=core.LOG_FILE, LOCK=core.LOCK_FILE,
             STATE=core.STATE_FILE, PROGRESS=core.PROGRESS_FILE, LAST_RUN=core.LAST_RUN_FILE))
-        self.ui = ui = Mock(process=None, waiting_jobs=set(), launched_jobs=set(), state_snapshot={})
+        self.ui = ui = Mock(process=None, _installing=False, waiting_jobs=set(), launched_jobs=set(), state_snapshot={})
         ui._collect.return_value = ui.saved_settings = {"theme": "dark"}
         ui._read_state.side_effect = core.load_state
         for name in ("_start_pending", "_pending_jobs", "_run", "_spawn_worker"):
@@ -91,6 +91,13 @@ class QueueChecks(unittest.TestCase):
 
     def test_local_to_twitch(self):
         self.handoff("456", local_first=True)
+
+    def test_close_during_update_does_not_launch_queue(self):
+        self.ui._installing = True
+        app.App._close(self.ui)
+        self.ui.root.destroy.assert_not_called()
+        self.launch.assert_not_called()
+        self.ui._flash_status.assert_called_once()
 
     def test_twitch_to_local_after_window_close(self):
         self.handoff("file_" + "b"*32, close=True)

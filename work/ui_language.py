@@ -103,6 +103,20 @@ def display_saved_message(text):
 
 
 ENGLISH = {
+    "Оновлення": "Update",
+    "Дочекайтеся завершення роботи або зупиніть чергу й повторіть спробу.": "Wait for processing to finish or stop the queue and try again.",
+    "Установити версію {0}? Програма перезапуститься. Налаштування, бібліотека та сесія Telegram залишаться на місці.": "Install version {0}? The app will restart. Your settings, library and Telegram session will be preserved.",
+    "Завантаження оновлення…": "Downloading update…",
+    "Недостатньо місця для оновлення.": "Not enough space for the update.",
+    "Не вдалося підтвердити цілісність архіву. Оновлення скасовано.": "Could not verify the archive. The update was cancelled.",
+    "Архів не підходить для цієї програми. Оновлення скасовано.": "This package is incompatible. The update was cancelled.",
+    "Параметри змінилися під час завантаження. Спробуйте ще раз.": "Settings changed during the download. Try again.",
+    "Не вдалося підготувати оновлення. Перевірте інтернет і права на папку програми.": "Could not prepare the update. Check your connection and permissions for the application folder.",
+    "Перевірка й підготовка файлів…": "Verifying and preparing files…",
+    "Завантаження оновлення · {0}%": "Downloading update · {0}%",
+    "Дочекайтеся завершення оновлення.": "Wait for the update to finish.",
+    "Версію {0} встановлено.": "Version {0} installed.",
+    "Не вдалося оновити програму. Залишено попередню версію. Закрийте інші копії й повторіть спробу.": "Update failed. The previous version was kept. Close any other copies and try again.",
     "Про програму": "About",
     "Перевіряємо оновлення на GitHub…": "Checking GitHub for updates…",
     "Не вдалося перевірити оновлення. Спробуйте пізніше.": "Could not check for updates. Try again later.",

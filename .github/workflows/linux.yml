@@ -50,6 +50,8 @@ jobs:
           done
           cd -
           sha256sum dist-linux/*.tar.gz
+      - name: Verify in-place update and rollback / Оновлення та відновлення
+        run: xvfb-run -a /tmp/tests/bin/python work/verify_linux_update.py dist-linux/*.tar.gz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-x86_64

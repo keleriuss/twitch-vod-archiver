@@ -12,12 +12,12 @@
 
 У **Налаштування → Про програму** тепер можна перевірити оновлення, повідомити про помилку й підтримати проєкт.
 
-- **Версія та оновлення.** Тут видно повну версію й номер збірки. Кнопка перевірки вручну запитує останній стабільний випуск GitHub. Якщо є новіша версія, програма показує номер, короткий опис за наявності й посилання на випуск. Кнопка завантаження відкриває відповідний архів у браузері. Встановлення залишається ручним.
+- **Версія та оновлення.** Натисніть **Перевірити оновлення**, щоб перевірити останній стабільний випуск GitHub. Коли доступний пакунок новішої версії для вашої системи, натисніть **Оновити** й підтвердьте перезапуск. Програма звірить SHA-256, замінить власні файли й збереже налаштування, бібліотеку, сесію Telegram та чергу.
 - **Зворотний зв’язок.** Окремі форми для помилок і пропозицій відкриваються на GitHub мовою інтерфейсу. Програма підставляє версію, номер збірки й ОС. Ви перевіряєте текст і публікуєте його самостійно. Звернення публічні. Журнали та налаштування автоматично не додаються.
 - **Подяка.** Можна добровільно підтримати проєкт через [банку monobank](https://send.monobank.ua/jar/AeGTwjxReX) або відкрити [репозиторій](https://github.com/keleriuss/twitch-vod-archiver) і натиснути **Star**.
 - **Довідка.** На цій самій сторінці є посібник вибраною мовою, посилання на GitHub, ліцензія й інформація про сторонні компоненти.
 
-Якщо у вас v1.0.0, завантажте архів нижче вручну. Перевірка оновлень у самій програмі доступна з v1.1.0.
+Для переходу з v1.0.0 або початкової збірки 68 завантажте архів вручну. Надалі програма пропонуватиме лише новіші публічні версії.
 
 ### Завантаження
 
@@ -74,11 +74,11 @@ tar -xzf TwitchVODArchiver-v1.1.0-Linux-x86_64.tar.gz
 
 ### Оновлення й приватність
 
-Завершіть роботу або зупиніть чергу, закрийте програму й зробіть резервну копію папки. Збережіть налаштування, бібліотеку, сесію, чергу та відео. Після зміни шляху повторно ввімкніть розклад. Зберігайте лише матеріали, на які маєте право. Не публікуйте ключі, cookies, сесію або робочу папку.
+Перед оновленням дочекайтеся завершення роботи або зупиніть чергу й закрийте інші копії програми. Для ручного оновлення спочатку закрийте програму й зробіть резервну копію папки. Збережіть налаштування, бібліотеку, сесію, чергу та відео. Після зміни шляху повторно ввімкніть розклад. Зберігайте лише матеріали, на які маєте право. Не публікуйте ключі, cookies, сесію або робочу папку.
 
 ### Перевірка та ліцензія
 
-На Windows пройшли 139 тестів. На Debian 12 пройшли 132, ще 7 стосуються Windows. Перевірено запуск обох пакунків. Тести Telegram виконано з імітацією сервісу. Відтворення нового MP4 у реальному каналі ще не перевірено.
+Перевірки охоплюють обидві мови, підготовку відео, оновлення та відновлення попередньої збірки. Для перевірки оновлення використовується ізольована копія програми й тестовий пакунок. Telegram імітується, без публікації в реальному каналі.
 
 Код архіватора поширюється за GNU GPL версії 3 (`GPL-3.0-only`), без гарантій у межах, дозволених законом. Сторонні компоненти мають власні ліцензії. Вихідні матеріали FFmpeg 8.1.4 та x264 і сценарії збірки є в `licenses/FFmpeg` для Windows та в `licenses` для Linux.
 
@@ -92,12 +92,12 @@ Save entire Twitch recordings or clips to disk, Telegram or both. For a local vi
 
 Open **Settings → About** to check for updates, report a bug or support the project.
 
-- **Version and updates.** About shows the full version and build number. Checking for updates manually requests the latest stable GitHub release. If a newer version is available, the app shows its number, a short summary when available and a release link. The download button opens the matching archive in your browser. Installation remains manual.
+- **Version and updates.** Click **Check for updates** to check the latest stable GitHub release. When a newer package is available for your system, click **Update** and confirm the restart. The app verifies SHA-256 and replaces its program files while keeping your settings, library, Telegram session and queue.
 - **Feedback.** Separate GitHub forms for bugs and suggestions open in your interface language. The app fills in the version, build number and operating system. You review and submit the text yourself. Issues are public. Logs and settings are never attached automatically.
 - **Support the project.** Optionally contribute via the [monobank jar](https://send.monobank.ua/jar/AeGTwjxReX) or open the [repository](https://github.com/keleriuss/twitch-vod-archiver) and click **Star**.
 - **Help.** The same page provides the guide in your language, GitHub links, the license and third-party information.
 
-If you use v1.0.0, download the archive below manually. In-app update checks are available starting with v1.1.0.
+If you have v1.0.0 or the original build 68, download the archive manually. Future checks will offer only newer public versions.
 
 ### Downloads
 
@@ -154,10 +154,10 @@ tar -xzf TwitchVODArchiver-v1.1.0-Linux-x86_64.tar.gz
 
 ### Updates and privacy
 
-Finish processing or pause the queue, close the app and back up its folder. Keep settings, library, session, queue and videos. Re-enable scheduling if the path changes. Only archive material you are authorized to use. Never publish credentials, cookies, your session or your working folder.
+Before updating, finish processing or pause the queue and close other copies of the app. For a manual update, close the app and back up its folder first. Keep settings, library, session, queue and videos. Re-enable scheduling if the path changes. Only archive material you are authorized to use. Never publish credentials, cookies, your session or your working folder.
 
 ### Verification and license
 
-All 139 tests passed on Windows. On Debian 12, 132 passed and 7 Windows-specific tests were skipped. Both packages were launched. Telegram tests used a simulated service. Playback of the repackaged MP4 in a live channel has not been verified.
+Tests cover both languages, video preparation, in-place updates and rollback. Update tests use an isolated installation and a test package. Telegram is simulated without posting to a live channel.
 
 The archiver is licensed under GNU GPL version 3 only (`GPL-3.0-only`), without warranty to the extent permitted by law. Third-party components retain their own licenses. The FFmpeg 8.1.4 and x264 sources and build scripts are under `licenses/FFmpeg` on Windows and `licenses` on Linux.

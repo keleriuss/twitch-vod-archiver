@@ -43,7 +43,7 @@ def install(source: Path, data_home: Path) -> list[str]:
     target.mkdir(mode=0o700, parents=True, exist_ok=True)
     create_environment(environment)
     subprocess.run([python, "-m", "pip", "install", "-r", str(source / "requirements-linux.txt")], check=True)
-    for name in ("about.py", "app.py", "archiver_core.py", "vod_stream.py", "library_ui.py", "ui_language.py",
+    for name in ("updater.py", "about.py", "app.py", "archiver_core.py", "vod_stream.py", "library_ui.py", "ui_language.py",
                  "private_settings.py", "windows_notifications.py", "connection_help.py"):
         src, dst = source / name, target / name
         if src != dst:

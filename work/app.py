@@ -25,6 +25,7 @@ from xml.sax.saxutils import escape
 
 
 import about
+import updater
 import connection_help
 from ui_language import display_saved_message, tr, select_language
 from library_ui import ButtonSkin, Control, RecordList, Surface, button_height, duration_text, icon, rounded
@@ -35,7 +36,7 @@ if os.name == "nt":
 
 
 VERSION = "1.1.0"
-BUILD = 68
+BUILD = 69
 
 
 def version_label():
@@ -929,6 +930,7 @@ class App:
         self.language = select_language(self.data.get("language"))
         self.button_skin = None
         self.waiting_jobs = set()
+        self._installing = False
         self.launched_jobs = set()
         self.probe_generation = 0
         self.vars: dict[str, tk.StringVar] = {}
@@ -1268,8 +1270,109 @@ class App:
         doc = "BUILD.md" if self.language == "uk" else "BUILD.en.md"
         self._about_link(about.REPO + "/blob/main/" + doc)
 
+    def _update_busy(self):
+        return (self.telegram_busy or self.linux_schedule_busy or self.process is not None
+                or worker_running() is not False
+                or (self._pending_jobs() and not (REQUESTS / "queue.stopped").exists()))
+
+    def _install_update(self):
+        release = self._update_result
+        if self._installing or not isinstance(release, about.Release):
+            return
+        if not updater.portable(ROOT):
+            self._about_link(release.download)
+            return
+        if self._update_busy():
+            self._notice(tr("Оновлення"), tr("Дочекайтеся завершення роботи або зупиніть чергу й повторіть спробу."))
+            return
+        if not self._confirm(tr("Оновлення"), tr(
+                "Установити версію {0}? Програма перезапуститься. Налаштування, бібліотека та сесія Telegram залишаться на місці."
+                ).format(release.version), parent=self.root):
+            return
+        if self._collect() != self.saved_settings and not self._save():
+            return
+        self._installing = True
+        self._install_text = tr("Завантаження оновлення…")
+        self._render_update()
+        events = queue.Queue()
+
+        def fetch():
+            try:
+                path = updater.prepare(ROOT, release, lambda value: events.put(("progress", value)))
+                events.put(("ready", path))
+            except Exception as exc:
+                events.put(("error", str(exc) if isinstance(exc, updater.UpdateError) else "failed"))
+
+        def failed(reason, path=None):
+            if path is not None:
+                shutil.rmtree(path, ignore_errors=True)
+            self._installing = False
+            self._render_update()
+            messages = {
+                "space": "Недостатньо місця для оновлення.",
+                "integrity": "Не вдалося підтвердити цілісність архіву. Оновлення скасовано.",
+                "archive": "Архів не підходить для цієї програми. Оновлення скасовано.",
+                "busy": "Дочекайтеся завершення роботи або зупиніть чергу й повторіть спробу.",
+                "changed": "Параметри змінилися під час завантаження. Спробуйте ще раз.",
+            }
+            self._notice(tr("Оновлення"), tr(messages.get(reason,
+                         "Не вдалося підготувати оновлення. Перевірте інтернет і права на папку програми.")))
+
+        def handoff(work, process, deadline):
+            def abort(reason):
+                if process.poll() is None:
+                    process.terminate()
+                    process.wait(timeout=3)
+                failed(reason, work)
+
+            if process.poll() is not None or time.monotonic() >= deadline:
+                abort("failed")
+                return
+            if not (work / "ready").is_file():
+                self.root.after(100, handoff, work, process, deadline)
+                return
+            if self._update_busy():
+                abort("busy")
+                return
+            if self._collect() != self.saved_settings:
+                abort("changed")
+                return
+            try:
+                (work / "go").touch(exist_ok=False)
+            except OSError:
+                abort("failed")
+                return
+            self.root.destroy()
+
+        def poll():
+            try:
+                while True:
+                    kind, value = events.get_nowait()
+                    if kind == "error":
+                        failed(value)
+                        return
+                    if kind == "ready":
+                        if self._update_busy():
+                            failed("busy", value)
+                            return
+                        try:
+                            helper = updater.start_helper(value, release.version)
+                        except OSError:
+                            failed("failed", value)
+                            return
+                        handoff(value, helper, time.monotonic() + 20)
+                        return
+                    self._install_text = (tr("Перевірка й підготовка файлів…") if value is None
+                                          else tr("Завантаження оновлення · {0}%").format(value))
+            except queue.Empty:
+                self.update_status.configure(text=self._install_text)
+                self.root.after(120, poll)
+
+        threading.Thread(target=fetch, daemon=True).start()
+        self.root.after(100, poll)
+
     def _check_update(self):
-        if getattr(self, "_update_pending", False):
+        if getattr(self, "_update_pending", False) or self._installing:
             return
         self._update_pending = True
         self._update_result = None
@@ -1301,7 +1404,9 @@ class App:
         self.update_links.grid_forget()
         self.update_button.grid_forget()
         self.update_action = self.update_button
-        if getattr(self, "_update_pending", False):
+        if self._installing:
+            text = self._install_text
+        elif getattr(self, "_update_pending", False):
             text = tr("Перевіряємо оновлення на GitHub…")
         elif result is False:
             text = tr("Не вдалося перевірити оновлення. Спробуйте пізніше.")
@@ -1310,7 +1415,7 @@ class App:
             excerpt = about.summary(result.notes, self.language)
             if excerpt:
                 text += " · " + excerpt
-            if result.download:
+            if result.download and (not updater.portable(ROOT) or (result.digest and result.size)):
                 self.update_download.pack(side="left", padx=(0, 8), before=self.update_details)
             else:
                 self.update_download.pack_forget()
@@ -1359,8 +1464,11 @@ class App:
         self.update_status = wrap(top, "")
         self.update_status.pack(fill="x", pady=(8, 0))
         self.update_links = ttk.Frame(header)
-        self.update_download = self._action(self.update_links, tr("Завантажити"),
-                                            lambda: self._about_link(self._update_result.download))
+        can_install = updater.portable(ROOT)
+        # The log viewer uses the same Ukrainian word for "Refresh".
+        install_label = "Оновити" if self.language == "uk" else "Update"
+        self.update_download = self._action(self.update_links, install_label if can_install else tr("Завантажити"),
+                                            self._install_update, primary=True)
         self.update_details = self._action(self.update_links, tr("Опис змін ↗"),
                                            lambda: self._about_link(self._update_result.url))
         self.update_details.pack(side="left")
@@ -2016,6 +2124,9 @@ class App:
             self.vars["ARCHIVE_DIR"].set(folder)
 
     def _close(self) -> None:
+        if self._installing:
+            self._flash_status(tr("Дочекайтеся завершення оновлення."))
+            return
         data = self._collect()
         if data != {**self.saved_settings, "theme": data["theme"]}:
             error = validate(data)
@@ -3207,6 +3318,18 @@ if __name__ == "__main__":
         os.environ.pop(key, None)
     if not WINDOWS:
         os.umask(0o077)
+    frozen = getattr(sys, "frozen", False)
+    applying = frozen and len(sys.argv) == 3 and sys.argv[1] == "--apply-update"
+    updated = frozen and len(sys.argv) == 3 and sys.argv[1] == "--updated"
+    rollback = frozen and len(sys.argv) == 3 and sys.argv[1] == "--update-failed"
+    if applying:
+        sys.exit(updater.run_helper(ROOT, sys.argv[2]))
+    if frozen and not updated:
+        # All modes, including scheduled attempts, must finish before a file swap.
+        try:
+            running_handle = updater.session(ROOT)
+        except OSError:
+            sys.exit(7)
     if "--scheduled" in sys.argv:
         sys.exit(run_scheduled())
     if "--scheduled-attempt" in sys.argv:
@@ -3232,4 +3355,15 @@ if __name__ == "__main__":
         except OSError as exc:
             messagebox.showwarning(tr('Налаштування'), str(exc))
     with windows_notifications.window_open(ROOT) if WINDOWS else nullcontext():
-        App().root.mainloop()
+        application = App()
+        if updated:
+            application.root.update_idletasks()
+            updater.confirm_start(ROOT, sys.argv[2], VERSION)
+            running_handle = updater.session(ROOT)
+            application._flash_status(tr("Версію {0} встановлено.").format(VERSION))
+        if updated or rollback:
+            application.root.after(2500, updater.cleanup, ROOT, sys.argv[2])
+        if rollback:
+            application.root.after(300, application._notice, tr("Оновлення"),
+                tr("Не вдалося оновити програму. Залишено попередню версію. Закрийте інші копії й повторіть спробу."))
+        application.root.mainloop()
