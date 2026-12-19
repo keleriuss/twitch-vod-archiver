@@ -1,0 +1,230 @@
+/* Windows chrome and the additional controls needed by the archiver. */
+html,body{background:var(--bg);overscroll-behavior:none}
+body{user-select:none}
+input,textarea,.message,.fullName,.path,.event,.sub{user-select:text}
+.header .top{padding-right:8px}
+#tools{gap:10px}
+.windowButtons{display:flex;align-items:center}
+#tools .windowButtons .btn{width:40px;min-height:36px;border-radius:4px;padding:0}
+#tools .windowButtons .od-icon{--od-icon-size:17px}
+#tools .windowButtons [data-act=close]:hover{background:#b52f33;color:white}
+
+.setting .field{min-width:0}
+.setting>.od-row{align-items:end;gap:12px}
+.setting .field{flex:1}
+.setting .btn{flex:none}
+.setting input{width:100%}
+/* Compact single-line fields. Keep text size and full-width paths. */
+:root{--field-height:38px}
+.field input,.field select:not([size]),dialog #reply,dialog #channelSearch{
+ min-height:var(--field-height);height:var(--field-height);padding:6px 11px
+}
+.setting .btn,.timeRow .btn{min-height:var(--field-height)}
+.setting .square{width:var(--field-height)}
+.inputWrap{min-height:44px}
+.inputWrap .square{min-height:32px;width:32px}
+.finder,.listControls .btn{min-height:36px}
+.listControls .square{width:36px}
+#options>.btn{justify-self:start}
+#options{align-content:start}
+details>summary{cursor:pointer;color:var(--accent);font-size:var(--sm);font-weight:600}
+details[open]>summary{margin-bottom:12px}
+.hint{margin-top:6px}
+.hint summary{display:inline-flex;gap:6px;align-items:center;font-size:var(--xs);color:var(--muted)}
+.hint summary .od-icon{--od-icon-size:15px}
+.message{white-space:pre-wrap;overflow-wrap:anywhere}
+dialog select[size]{height:auto;max-height:220px;width:100%}
+dialog input:not([type=checkbox]){min-width:0;width:100%}
+#notice{max-width:440px}
+#notice .formBody{gap:16px}
+#notice .formEnd{justify-content:flex-end}
+#notice h2{font-size:24px}
+#toast{max-width:min(560px,88vw);overflow-wrap:anywhere}
+.nowState{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#planFacts .fact strong{max-width:48%;overflow-wrap:anywhere;text-align:right}
+.event{grid-template-columns: minmax(100px,140px) 124px minmax(0,1fr)}
+.event time{white-space:normal}
+.record .status{white-space:normal;line-height:1.4}
+#planFacts .fact span{min-width:0}
+#report:empty{display:none}
+#progress>div{transition:width .25s ease-out}
+#progress{overflow:hidden}
+.queueModal .qrow{gap:12px}
+[disabled]{cursor:default}
+@media(max-width:1023px){
+ .header .top{gap:12px;padding-left:16px}
+ #tools{gap:4px}
+ #tools .windowButtons .btn{width:34px}
+ #brand{gap:8px}
+ #brand strong{font-size:20px}
+ #brand .brandSign{width:34px}
+ .top #nav{gap:16px}
+ .top #nav button{font-size:13px}
+ .columns{column-gap:24px}
+}
+@media(min-width:768px) and (max-width:850px){
+ #brand strong{display:none}
+ .top #nav{gap:14px}
+}
+@media(max-width:767px){
+ .event{grid-template-columns:108px 1fr}
+ .event .message{grid-column:1/-1}
+ .header .top{gap:0 12px}
+ .setting>.od-row{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){#progress>div{transition:none}}
+
+@media(min-width:768px) and (max-width:899px){
+ .columns{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+ .columns .timeRow .field{min-width:124px}
+ .columns .timeRow button{padding-inline:12px}
+ .columns h2{font-size:20px}
+ .columns .fact{gap:8px}
+ .columns .check{font-size:14px}
+ .config{grid-template-columns:184px minmax(0,1fr);gap:20px}
+ .config .side{flex-direction:column;flex-wrap:nowrap}
+}
+@media(min-width:768px) and (max-height:760px){
+ .secondary{padding-block:16px}
+ .secondary .heading{padding-bottom:16px}
+ .columns .box{--od-gap:12px;padding-block:16px}
+ .columns .fact{min-height:38px;padding-block:6px}
+ .columns .formEnd{padding-top:12px}
+}
+
+#updateOffer{padding:8px 20px;gap:10px;border-top:1px solid var(--line);background:var(--panel);justify-content:flex-end}
+#updateOffer strong{margin-right:auto}
+.inlineActions{flex-wrap:wrap}
+.guide{padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--slot);line-height:1.5}
+.guide p{margin:0 0 8px;overflow-wrap:anywhere}
+
+/* About uses the available pane width, including when the settings menu stacks. */
+#options{container-type:inline-size;min-width:0;--od-gap:16px;padding-block:18px 8px}
+#options:has(.aboutSummary){--od-gap:12px;padding-block:16px 4px}
+.aboutSummary{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
+.aboutSummary .od-row{flex:1 1 auto}
+.aboutSummary #updateActions{gap:8px;flex-wrap:wrap}
+.aboutSummary .btn{min-height:36px;padding-inline:12px}
+.aboutSummary p{flex-basis:100%}
+.aboutGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.aboutGroup{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:14px 12px 10px}
+.aboutGroup h3{margin:0 6px 7px;font-size:16px}
+.aboutGroup .sub{margin:6px 6px 2px;line-height:1.45;font-size:13px}
+.aboutLink{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;text-align:left;
+ width:100%;min-height:36px;padding:7px 6px;border-radius:var(--radius);font-size:14px;line-height:1.4;font-weight:600}
+.aboutLink .od-icon{--od-icon-size:17px;color:var(--accent)}
+.aboutLink .od-icon:last-child{--od-icon-size:14px;color:var(--muted)}
+.aboutLink:hover,.aboutLink:focus-visible{color:var(--accent);background:var(--over)}
+@container (max-width:580px){.aboutGrid{grid-template-columns:minmax(0,1fr)}}
+
+.connectionHeading,.fieldTitle,.supportItem h3{display:flex;align-items:center}
+.connectionHeading{flex-wrap:wrap;justify-content:space-between;gap:6px 12px}
+.connectionHeading .btn{min-height:32px;padding-inline:7px}
+.fieldTitle{gap:5px;min-height:20px}
+.fieldHelp{flex:none;width:21px;height:21px;color:var(--muted);border-radius:50%}
+.fieldHelp .od-icon{--od-icon-size:16px}
+.fieldHelp:is(:hover,:focus-visible,[aria-expanded=true]){color:var(--accent);background:var(--pressed)}
+.fieldNote{padding:9px 12px;margin-top:8px;border-left:2px solid var(--accent);background:var(--slot);line-height:1.5}
+.config .side .btn{white-space:normal;text-align:left}
+.supportGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.supportItem{display:flex;flex-direction:column;gap:14px;padding:20px}
+.supportItem h3{gap:10px;margin:0;font-size:18px}
+.supportItem .od-icon{color:var(--accent)}
+.supportItem .sub{margin:0;font-size:var(--sm)}
+.supportItem .btn{align-self:start;max-width:100%;margin-top:auto;white-space:normal;padding:8px 12px;text-align:left}
+@container (max-width:580px){
+ .supportGrid{grid-template-columns:minmax(0,1fr)}
+}
+
+/* Library and centered recording dialog */
+#main{scrollbar-width:thin}
+.collection{padding-bottom:4px}
+.libraryHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:24px 0 18px}
+.libraryHeader h1{font:600 30px/1.35 var(--display);margin:0}
+.libraryHeader #count{font:500 13px var(--mono);min-width:30px;height:29px;display:grid;place-items:center}
+.libraryHeader .primary{min-height:42px}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}
+.toolbar .finder{width:min(370px,44vw);min-height:38px;background:var(--slot)}
+.toolbar .btn{min-height:38px}
+.tableHead{min-height:37px}
+.pick{padding-block:12px}
+.record .desc{gap:5px;min-width:0}
+.record .desc strong{font-size:15px}
+.record .meta{font-size:13px}
+.record .status{font-size:14px}
+.record .size{color:var(--soft)}
+#bar .nowState{font-size:12px}
+#bar .jump{font-size:14px}
+.library .tracks{--status:156px}
+dialog#modal.addRecord{width:min(600px,94vw);max-height:94vh;padding:0;border-radius:13px;background:var(--bg);box-shadow:0 24px 74px #0009;position:fixed;inset:0;margin:auto}
+#modal.addRecord::backdrop{background:#030407b3}
+#modal.addRecord .dialogTitle{margin:0;padding:21px 26px 18px;align-items:center;gap:18px;border-bottom:1px solid var(--line);background:var(--nav)}
+#modal.addRecord .art{width:96px;display:block;flex:none}
+#modal.addRecord .dialogTitle h2{font:600 26px/1.25 var(--display);flex:1;margin:0}
+.addRecord #x{align-self:start;width:30px;min-height:30px}
+.addRecord #body{padding:22px 26px 23px;display:grid;gap:20px}
+.sourceTabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--slot);border:1px solid var(--line);border-radius:8px;padding:4px}
+.sourceTabs button,.kind button{justify-content:center;min-height:38px;border:1px solid transparent;border-radius:5px;font-size:14px;color:var(--muted)}
+.sourceTabs button[aria-pressed=true],.kind button[aria-pressed=true]{background:var(--pressed);border-color:var(--accent);color:var(--accent)}
+.sourceTabs button:hover,.kind button:hover{color:var(--ink)}
+.kind{display:flex;gap:8px}
+.kind button{padding:0 14px;border-color:var(--stroke);color:var(--ink)}
+.kind .od-icon,.sourceTabs .od-icon{--od-icon-size:17px}
+.addRecord #body .fieldLabel{font-weight:650;color:var(--ink);font-size:14px}
+.addRecord #body .block{display:grid;gap:9px;min-width:0}
+.addRecord #body .inputWrap{min-height:42px;border-color:var(--stroke);box-shadow:none;gap:11px;padding-inline:12px}
+.addRecord #body .inputWrap input{font-size:14px}
+.addRecord #body .inputWrap .od-icon{--od-icon-size:17px}
+.addRecord #body #sourceFile{justify-content:space-between;gap:15px;color:var(--muted);font-size:14px;padding:0 0 0 12px}
+#sourceFile .btn{min-height:38px}
+#params{border:1px solid var(--line);padding:14px 16px;background:var(--panel);border-radius:8px}
+#params .line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#params .sub{font-size:13px}
+#params .summary{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:650}
+#params .summary .od-icon{color:var(--muted);--od-icon-size:17px}
+#params #change{font-size:13px;color:var(--accent);gap:6px}
+#change .od-icon{--od-icon-size:16px}
+#params #paramsBody{padding-top:14px;margin-top:14px;border-top:1px solid var(--stroke)}
+.addRecord #body .pair{gap:12px}
+.addRecord #body .formEnd{padding-top:18px;gap:10px}
+.addRecord #body .formEnd .btn{min-height:40px}
+#modal.addRecord .formEnd .primary{padding-inline:20px}
+#modal.addRecord .field select{font-size:14px}
+@media(min-width:1200px){.pick{padding-block:14px}}
+@media(max-height:710px){.libraryHeader{padding:15px 0 12px}.pick{padding-block:8px}.addRecord #body{gap:15px}.toolbar{margin-bottom:6px}}
+@media(max-width:780px){.libraryHeader h1{font-size:24px}.libraryHeader .primary{padding-inline:10px;font-size:13px}.toolbar .finder{width:100%}.toolbar{flex-wrap:nowrap}.record .status{font-size:12px}.listControls{flex-wrap:nowrap}}
+
+@media(min-width:980px){.record .clip{display:inline-flex}}
+#modal.addRecord:has(#paramsBody:not([hidden])) .dialogTitle{padding-block:12px}
+#modal.addRecord:has(#paramsBody:not([hidden])) .addRecord #body{gap:14px;padding-block:16px}
+#modal.addRecord:has(#paramsBody:not([hidden])) #paramsBody{padding-top:9px;margin-top:3px;gap:10px}
+#modal.addRecord:has(#paramsBody:not([hidden])) .formEnd{padding-top:12px}
+#modal.addRecord:has(#paramsBody:not([hidden])) .art{width:76px}
+@media(max-height:610px){#modal.addRecord .dialogTitle{padding-block:10px}#modal.addRecord .art{width:72px}.addRecord #body{gap:12px;padding-block:14px}.addRecord #body .formEnd{padding-top:12px}}
+
+#modal:not(.addRecord) .recordArt{display:none}
+#modal.addRecord{animation:none;overscroll-behavior:contain}
+.addRecord .inputWrap .square{min-height:30px;width:30px}
+.addRecord .summary{flex-wrap:wrap}
+.addRecord #paramsBody[hidden],.addRecord [hidden]{display:none!important}
+.addRecord .block{min-width:0}
+.addRecord #params{min-width:0}
+.addRecord #fileName{flex:1;min-width:0}
+.addRecord #target,.addRecord #probeStatus{font-size:13px;overflow-wrap:anywhere}
+.addRecord #recordError{font-size:14px}
+.addRecord .formEnd{padding-bottom:1px}
+.addRecord #localOptions .check,.addRecord #paramsBody .check{font-size:14px}
+.addRecord .sourceTabs button,.addRecord .kind button{gap:8px}
+@media(max-height:610px){
+ .addRecord #body{padding:12px 18px;gap:10px}
+ #modal.addRecord .dialogTitle{padding:9px 18px}
+ .addRecord #body .formEnd{padding-top:10px}
+ .addRecord #params{padding:10px 12px}
+}
+
+/* Each clip boundary has three editable parts. Keep the unit next to its value. */
+.addRecord .clockUnits{display:grid;grid-template-columns:1.16fr 1fr 1fr;gap:6px}
+.addRecord .clockUnits label{position:relative;min-width:0}
+#modal.addRecord .clockUnits input{padding:0 30px 0 7px;text-align:center;font-variant-numeric:tabular-nums}
+.addRecord .clockUnits label span{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--muted);font-weight:500;pointer-events:none}
+@media(max-width:590px){.addRecord #body .pair:has(.clipTime){grid-template-columns:1fr}}

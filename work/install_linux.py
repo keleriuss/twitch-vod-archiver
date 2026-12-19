@@ -43,13 +43,14 @@ def install(source: Path, data_home: Path) -> list[str]:
     target.mkdir(mode=0o700, parents=True, exist_ok=True)
     create_environment(environment)
     subprocess.run([python, "-m", "pip", "install", "-r", str(source / "requirements-linux.txt")], check=True)
-    for name in ("updater.py", "about.py", "app.py", "archiver_core.py", "vod_stream.py", "library_ui.py", "ui_language.py",
+    for name in ("windows_ui.py", "desktop_bridge.py", "updater.py", "about.py", "app.py", "tk_ui.py", "recording.py", "archiver_core.py", "vod_stream.py", "library_ui.py", "studio_ui.py", "transport_ui.py", "ui_language.py",
                  "private_settings.py", "windows_notifications.py", "connection_help.py"):
         src, dst = source / name, target / name
         if src != dst:
             temp = dst.with_suffix(".py.new")
             shutil.copyfile(src, temp)
             temp.replace(dst)
+    subprocess.run(["bash", str(source / "build_linux_window.sh"), str(target / "desktop")], check=True)
     launcher = data_home / "applications" / "twitch-vod-archiver.desktop"
     launcher.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
     launcher.write_text(launcher_content, encoding="utf-8")
@@ -66,7 +67,7 @@ def main() -> None:
         import tkinter
     except ImportError:
         sys.exit("Tkinter or SQLite is missing. Install the system packages listed in README.md.")
-    missing = [name for name in ("ffmpeg", "ffprobe", "xdg-open") if not shutil.which(name)]
+    missing = [name for name in ("ffmpeg", "ffprobe", "xdg-open", "gcc", "pkg-config", "bash") if not shutil.which(name)]
     if missing:
         sys.exit(f"Missing system tools: {', '.join(missing)}. See README.md.")
     os.umask(0o077)

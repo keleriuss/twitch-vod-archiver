@@ -17,10 +17,14 @@ jobs:
       - name: Dependencies / Залежності
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends git ca-certificates curl python3-venv python3-tk libpython3.11 gcc make libc6-dev nasm pkg-config binutils fonts-dejavu-core xz-utils xvfb xauth x11-utils ffmpeg
+          apt-get install -y -qq --no-install-recommends git ca-certificates curl python3-venv python3-tk libpython3.11 gcc make libc6-dev nasm pkg-config binutils fonts-dejavu-core xz-utils xvfb xauth x11-utils ffmpeg libwebkit2gtk-4.1-dev dbus-x11
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Linux desktop / Інтерфейс Linux
+        run: |
+          bash work/build_linux_window.sh /tmp/desktop
+          xvfb-run -a dbus-run-session -- python3 work/verify_webkit.py /tmp/desktop
       - name: Test / Тести
         run: |
           python3 -m venv /tmp/tests
@@ -32,9 +36,13 @@ jobs:
         run: |
           tar -xzf dist-linux/*.tar.gz -C /tmp
           cd /tmp/TwitchVODArchiver
+          test -x _internal/desktop/ArchiveWindow
+          _internal/desktop/ArchiveWindow --probe
           test -s README.md && test -s GUIDE.en.md && test -s LICENSE
           bin/ffmpeg -v error -f lavfi -i testsrc2=size=320x180:rate=25 -t 1 -c:v libx264 /tmp/sample.mp4
           bin/ffprobe -v error -show_entries stream=codec_name /tmp/sample.mp4 | grep 'h264'
+          bin/ffmpeg -v error -i /tmp/sample.mp4 -frames:v 1 -vf 'scale=88:50:force_original_aspect_ratio=decrease,pad=88:50:(ow-iw)/2:(oh-ih)/2' -c:v mjpeg -f image2pipe pipe:1 > /tmp/preview.jpg
+          test -s /tmp/preview.jpg
           for lang in uk en; do
             printf '{"language":"%s"}\n' "$lang" > config.json
             xvfb-run -a bash -ec '

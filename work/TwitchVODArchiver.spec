@@ -17,32 +17,40 @@ if sys.platform == "win32":
         raise RuntimeError("Windows builds require pyasn1 >= 0.6.5")
 
 
-pillow_license = next(path.locate() for path in files("Pillow") if path.as_posix().endswith("licenses/LICENSE"))
-licenses = [(str(pillow_license), "licenses/Pillow")]
+from pathlib import Path
+
+desktop = Path(SPECPATH) / "desktop"
 if sys.platform == "win32":
+    # Package only the host and public web assets, never authoring metadata.
+    assets = []
+    for name in ("ArchiveWindow.exe", "WebView2Loader.dll", "Microsoft.Web.WebView2.Core.dll",
+                 "Microsoft.Web.WebView2.WinForms.dll", "LICENSE.txt", "NOTICE.txt",
+                 "view/archive.html", "view/archive.js", "view/archive.css", "view/desktop.css"):
+        assets.append((str(desktop / name), (Path("desktop") / name).parent.as_posix()))
+    assets.append((str(desktop / "view/assets/type"), "desktop/view/assets/type"))
     pyasn1_license = next(path.locate() for path in files("pyasn1") if path.name == "LICENSE.rst")
-    licenses.append((str(pyasn1_license), "licenses/pyasn1"))
-# Pillow draws in-memory UI images. Encoded image format loaders are unused.
-pillow_decoders = collect_submodules("PIL", filter=lambda module: module.endswith("ImagePlugin"))
+    assets.append((str(pyasn1_license), "licenses/pyasn1"))
+    extra_imports = []
+    omit = ["tkinter", "_tkinter", "tk_ui", "library_ui", "studio_ui", "transport_ui", "PIL"]
+else:
+    pillow_license = next(path.locate() for path in files("Pillow") if path.as_posix().endswith("licenses/LICENSE"))
+    assets = [(str(pillow_license), "licenses/Pillow"), (str(desktop / "view/assets/type"), "type")]
+    extra_imports = ["PIL._tkinter_finder"]
+    omit = collect_submodules("PIL", filter=lambda m: m.endswith("ImagePlugin"))
 
 a = Analysis(
     ['app.py'],
-    pathex=['work'],
+    pathex=[SPECPATH],
     binaries=[],
-    datas=licenses,
-    hiddenimports=['yt_dlp', 'telethon', 'cryptg', 'PIL._tkinter_finder'],
+    datas=assets,
+    hiddenimports=['yt_dlp', 'telethon', 'cryptg', *extra_imports],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=['numpy', 'hachoir', *pillow_decoders],
+    excludes=['numpy', 'hachoir', *omit],
     noarchive=False,
     optimize=0,
 )
-if sys.platform == "win32":
-    # Application dates and scheduling use Python or the Windows scheduler.
-    # Tk does not request named Tcl time zones, including in file dialogs.
-    a.datas = [item for item in a.datas if not item[0].replace("\\", "/").startswith("_tcl_data/tzdata/")]
-
 pyz = PYZ(a.pure)
 
 version_info = None
@@ -79,6 +87,7 @@ exe = EXE(
     [],
     exclude_binaries=True,
     version=version_info,
+    icon=str(__import__("pathlib").Path(SPECPATH) / "archiver.ico") if sys.platform == "win32" else None,
     name='TwitchVODArchiver',
     debug=False,
     bootloader_ignore_signals=False,

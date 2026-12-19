@@ -6,25 +6,26 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import app
+import tk_ui
 
 
 class LibraryChecks(unittest.TestCase):
     def setUp(self):
         try:
-            root = app.tk.Tk()
-        except app.tk.TclError as exc:
+            root = tk_ui.tk.Tk()
+        except tk_ui.tk.TclError as exc:
             self.skipTest(str(exc))
         root.withdraw()
         self.addCleanup(root.destroy)
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         config = {"language": "uk", "theme": "light", "ARCHIVE_DIR": str(self.folder)}
         self.enterContext(patch("ui_language.language", "uk"))
-        self.enterContext(patch.object(app.tk, "Tk", return_value=root))
+        self.enterContext(patch.object(tk_ui.tk, "Tk", return_value=root))
         self.enterContext(patch.multiple(app, STATE=self.folder / "state.json", REQUESTS=self.folder / "requests",
                                          read_config=Mock(return_value=config), save_config=Mock()))
-        self.enterContext(patch.multiple(app.App, _refresh=Mock(), _check_schedule=Mock(),
+        self.enterContext(patch.multiple(tk_ui.TkApp, _refresh=Mock(), _check_schedule=Mock(),
                                          _refresh_log=Mock(), _refresh_disk=Mock()))
-        self.ui = app.App()
+        self.ui = tk_ui.TkApp()
         self.ui.pending_requests = ()
         self.ui.state_snapshot = {"seen": {}}
         self.seen = self.ui.state_snapshot["seen"]
@@ -85,7 +86,7 @@ class LibraryChecks(unittest.TestCase):
         guide = ui.help_windows["guide"]
         ui.theme_mode.set("dark")
         ui._apply_theme()
-        self.assertEqual(guide.body.cget("background"), app.PALETTES["dark"]["surface"])
+        self.assertEqual(guide.body.cget("background"), tk_ui.PALETTES["dark"]["surface"])
         ui._choose_language("en")
         self.assertIn("Telegram API keys", guide.title())
         self.assertIn(app.connection_help.guide("Telegram")[0], guide.body.get("1.0", "end"))

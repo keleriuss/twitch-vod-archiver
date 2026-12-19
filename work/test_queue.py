@@ -145,7 +145,7 @@ class QueueChecks(unittest.TestCase):
             ui.waiting_jobs.clear()  # Restart with only on-disk state.
             ui.state_snapshot = core.load_state()
             app.App._refresh(ui)
-            ui.resume_button.grid.assert_called()
+            self.assertEqual(ui.paused_display, "queue")
             ui._resume_job = app.App._resume_job.__get__(ui)
             app.App._resume_displayed(ui)
             self.launch.assert_called_once()

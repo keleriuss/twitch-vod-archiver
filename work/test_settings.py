@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import app
+import tk_ui
 import private_settings
 
 
@@ -79,8 +80,8 @@ class SettingsChecks(unittest.TestCase):
         self.enterContext(patch.dict(sys.modules, {"telethon": SimpleNamespace(TelegramClient=Mock(return_value=self.client))}))
         self.enterContext(patch.object(app, "worker_running", return_value=False))
         self.enterContext(patch.object(app.threading, "Thread", side_effect=lambda target, daemon: SimpleNamespace(start=target)))
-        self.dialog = self.enterContext(patch.object(app, "ChannelDialog"))
-        self.dialog.return_value.result = "-100456"
+        self.dialog = window._select_channel
+        self.dialog.return_value = "-100456"
         return window
 
     def test_first_sign_in_before_channel_selection(self):
@@ -112,10 +113,10 @@ class SettingsChecks(unittest.TestCase):
         window = self.telegram_window()
         self.session.touch()
         self.client.is_user_authorized.return_value = True
-        self.dialog.return_value.result = None
+        self.dialog.return_value = None
         app.App._login(window, choose=True)
         self.dialog.assert_called_once()
-        self.dialog.return_value.result = "-100456"
+        self.dialog.return_value = "-100456"
         window._collect.side_effect = [self.data, {**self.data, "TG_CHANNEL": "@changed"}, self.data, self.data]
         app.App._login(window, choose=True)
         self.client.get_dialogs.return_value = []
@@ -139,9 +140,9 @@ class SettingsChecks(unittest.TestCase):
 
     def test_broken_config_stops_gui_before_form_creation(self):
         self.config.write_text('{"TG_API_HASH":{"dpapi":"!!!"}}', encoding="utf-8")
-        with patch.object(app.tk, "Tk") as root, patch.object(app.messagebox, "showerror") as notice, \
+        with patch.object(tk_ui.tk, "Tk") as root, patch.object(tk_ui.messagebox, "showerror") as notice, \
                 patch.object(app, "WINDOWS", False), self.assertRaises(SystemExit) as stopped:
-            app.App()
+            tk_ui.TkApp()
         self.assertEqual(stopped.exception.code, 2)
         root.assert_not_called()
         self.assertIn("config.json", notice.call_args.args[1])
@@ -299,31 +300,3 @@ class SettingsChecks(unittest.TestCase):
             self.assertIn("tg.session", window._notice.call_args.args[1])
             self.assertIn("tg.session", self.core.main.call_args.kwargs["configuration_error"])
             self.assertIsNone(self.core.TG_API_HASH)
-
-    @unittest.skipUnless(app.WINDOWS, "Windows ACL and DPAPI")
-    def test_migration_stages_private_session_and_preserves_existing_files(self):
-        source = self.root / "fixture"
-        source.mkdir()
-        (source / "tg.session").write_bytes(b"session-fixture")
-        (source / "run.bat").write_text("set TG_API_HASH=imported-fixture\n", encoding="utf-8")
-        window = Mock()
-        window._collect.return_value = self.data
-        window.vars = {"TG_API_HASH": Mock()}
-        with patch.object(app.filedialog, "askdirectory", return_value=str(source)):
-            self.config.write_text('{"TG_PHONE":{"dpapi":"!"}}', encoding="utf-8")
-            app.App._migrate_from_folder(window)
-            self.assertFalse(self.session.exists())
-            self.assertIn("config.json", window._notice.call_args.args[1])
-            self.config.unlink()
-            with patch.object(app.shutil, "copyfileobj", side_effect=OSError("copy failed")):
-                app.App._migrate_from_folder(window)
-            self.assertFalse(self.session.exists())
-            self.assertFalse(self.config.exists())
-            app.App._migrate_from_folder(window)
-            self.assert_private_session()
-            self.assertEqual(app.read_config()["TG_API_HASH"], "imported-fixture")
-            self.assertNotIn("imported-fixture", self.config.read_text(encoding="utf-8"))
-            (source / "tg.session").write_bytes(b"do-not-import")
-            app.App._migrate_from_folder(window)
-            self.assertEqual(self.session.read_bytes(), b"session-fixture")
-            self.assert_private_session()

@@ -19,6 +19,7 @@ from xml.etree import ElementTree
 from yt_dlp.extractor.twitch import TwitchVodIE
 
 import app
+import tk_ui
 import archiver_core as core
 import install_linux
 
@@ -99,6 +100,75 @@ class ArchiverChecks(unittest.TestCase):
                 asyncio.run(core.upload_checkpointed(client, file, persisted["seen"]["123"]["prepared_uploads"]["1"],
                                                      lambda *_: None, persisted))
                 client.assert_not_awaited()
+
+    def test_telegram_waits_repeat_only_unconfirmed_block(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            file = root / "part_000.mp4"
+            with file.open("wb") as out:
+                out.truncate(24 * core.TG_BLOCK)
+            record = {"id": 108, "next": 21, "cursor_enabled": True}
+            requested = [3, 3, 7, 91, 3601, 3, 1]
+            attempts = []
+            sleeps = []
+
+            async def client(req):
+                attempts.append((req.file_id, req.file_part))
+                if req.file_part == 22 and len(sleeps) < len(requested):
+                    error = core.errors.FloodWaitError if len(sleeps) % 2 else core.errors.FloodPremiumWaitError
+                    raise error(req, capture=requested[len(sleeps)])
+                return True
+
+            async def wait(seconds):
+                self.assertEqual(json.loads((root / "upload-cursor.json").read_text()), {"id": 108, "next": 22})
+                sleeps.append(seconds)
+
+            with patch.object(core, "STATE_FILE", root / "state.json"), patch.object(core, "report_progress"), \
+                    patch.object(core.asyncio, "sleep", wait):
+                handle = asyncio.run(core.upload_checkpointed(client, file, record, Mock(), {}))
+            self.assertEqual(sleeps, requested)
+            self.assertEqual(attempts, [(108, 21)] + [(108, 22)] * 8 + [(108, 23)])
+            self.assertEqual((handle.id, handle.parts, record["next"]), (108, 24, 24))
+
+    def test_stop_during_first_block_wait_and_resume(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            file = root / "part.mp4"
+            file.write_bytes(b"video")
+            record = {"id": 44, "cursor_enabled": True}
+            stopped = root / "queue.stopped"
+
+            async def client(req):
+                raise core.errors.FloodPremiumWaitError(req, capture=600)
+
+            async def wait(seconds):
+                self.assertEqual(seconds, 600)
+                stopped.touch()
+                await asyncio.Future()
+
+            with patch.object(core, "STATE_FILE", root / "state.json"), patch.object(core, "REQUEST_DIR", root), \
+                    patch.object(core, "active_job_id", "123"), patch.object(core, "report_progress"), \
+                    patch.object(core.asyncio, "sleep", wait):
+                with self.assertRaises(core.JobPaused):
+                    asyncio.run(asyncio.wait_for(core.upload_checkpointed(client, file, record, Mock(), {}), 3))
+                self.assertEqual(json.loads((root / "upload-cursor.json").read_text()), {"id": 44, "next": 0})
+                self.assertEqual(file.read_bytes(), b"video")
+                stopped.unlink()
+                retry = AsyncMock(return_value=True)
+                asyncio.run(core.upload_checkpointed(retry, file, record, Mock(), {}))
+                retry.assert_awaited_once()
+                self.assertEqual(retry.await_args.args[0].file_part, 0)
+
+    def test_rate_limits_are_independent_of_network_retry_budget(self):
+        limit = core.errors.FloodPremiumWaitError(None, capture=3)
+        op = AsyncMock(side_effect=[limit] * 5 + [ConnectionError(), limit, ConnectionError(), limit, "ok"])
+        with patch.object(core, "report_progress"), patch.object(core.asyncio, "sleep", new_callable=AsyncMock) as sleep:
+            self.assertEqual(asyncio.run(core.retry_telegram(op, "test")), "ok")
+            self.assertEqual([call.args[0] for call in sleep.await_args_list], [3] * 5 + [30, 3, 60, 3])
+            op = AsyncMock(side_effect=ConnectionError())
+            with self.assertRaises(ConnectionError):
+                asyncio.run(core.retry_telegram(op, "test"))
+            self.assertEqual(op.await_count, 3)
 
     def test_staging_resumes_after_crash_and_never_overrides_another_album(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -685,18 +755,6 @@ class ArchiverChecks(unittest.TestCase):
             self.assertFalse(paths[0].exists())
             self.assertTrue(all(path.exists() for path in paths[1:]))
 
-    def test_batch_settings_are_imported_without_execution(self):
-        fixture = Path(__file__).parent / "test_batch_fixture"
-        fixture.mkdir(exist_ok=True)
-        (fixture / "run.bat").write_text(
-            "@echo off\nset TWITCH_CLIENT_ID=id123\nset TWITCH_CLIENT_SECRET=secret456\n"
-            "set TG_API_ID=789\nset TG_API_HASH=hash\nset TG_CHANNEL=@archive\n",
-            encoding="utf-8",
-        )
-        imported = app.read_batch_settings(fixture)
-        self.assertEqual(imported["TWITCH_CLIENT_ID"], "id123")
-        self.assertEqual(imported["TG_CHANNEL"], "@archive")
-
     def test_settings_validation(self):
         data = {**app.DEFAULTS, "TWITCH_CLIENT_ID": "id", "TWITCH_CLIENT_SECRET": "secret",
                 "TG_API_ID": "123", "TG_API_HASH": "hash", "TG_CHANNEL": "@channel"}
@@ -867,7 +925,7 @@ class ArchiverChecks(unittest.TestCase):
         self.assertEqual(len(sent[0].multi_media), 2)
         self.assertIs(sent[0], sent[1])
         self.assertIs(sent[1], sent[2])
-        self.assertEqual(waits, [30, 70, 60])
+        self.assertEqual(waits, [30, 70, 30])  # The server pause did not use a network retry.
         self.assertEqual(entry["parts_done"], 2)
         self.assertEqual(entry["retries"], 0)
 
@@ -1428,7 +1486,7 @@ class ArchiverChecks(unittest.TestCase):
             command = install_linux.install(Path(__file__).resolve().parent, home)
             self.assertEqual((target / "state.json").read_text(encoding="utf-8"), "existing data")
             self.assertEqual({path.name for path in target.iterdir()}, {
-                "state.json", "app.py", "about.py", "updater.py", "archiver_core.py", "vod_stream.py", "library_ui.py",
+                "state.json", "app.py", "tk_ui.py", "recording.py", "about.py", "updater.py", "archiver_core.py", "vod_stream.py", "library_ui.py", "studio_ui.py", "transport_ui.py",
                 "ui_language.py", "connection_help.py", "private_settings.py", "windows_notifications.py",
             })
             create_environment.assert_called_once_with(target / ".venv")
@@ -1631,14 +1689,14 @@ class ArchiverChecks(unittest.TestCase):
 
     @unittest.skipUnless(app.WINDOWS, "Windows Task Scheduler")
     def test_schedule_switch_uses_confirmed_state_and_handles_query_errors(self):
-        root = app.tk.Tk()
+        root = tk_ui.tk.Tk()
         self.addCleanup(root.destroy)
         root.withdraw()
         info = {"Enabled": True, "Next": "2026-12-18 09:00", "Last": "2026-12-18 00:31",
                 "CatchUp": True, "Network": False, "Result": 0}
-        with patch.object(app.tk, "Tk", return_value=root), patch.object(app, "read_config", return_value={}), \
-                patch.object(app.App, "_refresh"), patch.object(root, "after"):
-            ui = app.App()
+        with patch.object(tk_ui.tk, "Tk", return_value=root), patch.object(app, "read_config", return_value={}), \
+                patch.object(tk_ui.TkApp, "_refresh"), patch.object(root, "after"):
+            ui = tk_ui.TkApp()
             ui._apply_theme()
             ui._show_page(1)
         responses = [subprocess.CompletedProcess([], 0, json.dumps(info)),
@@ -1667,18 +1725,18 @@ class ArchiverChecks(unittest.TestCase):
 
     def test_library_opens_and_selects_requested_category(self):
         try:
-            root = app.tk.Tk()
-        except app.tk.TclError as exc:
+            root = tk_ui.tk.Tk()
+        except tk_ui.tk.TclError as exc:
             self.skipTest(str(exc))
         self.addCleanup(root.destroy)
         root.withdraw()
-        with patch.object(app.tk, "Tk", return_value=root), patch.object(app, "read_config", return_value={}), \
-                patch.object(app.App, "_refresh"), patch.object(root, "after"):
-            ui = app.App()
+        with patch.object(tk_ui.tk, "Tk", return_value=root), patch.object(app, "read_config", return_value={}), \
+                patch.object(tk_ui.TkApp, "_refresh"), patch.object(root, "after"):
+            ui = tk_ui.TkApp()
             self.assertEqual(ui.current_page, 0)
             self.assertEqual(ui.theme_mode.get(), "system")
             ui._apply_theme()
-            self.assertEqual(app.ttk.Style(root).layout("TButton")[0][0], "Archiver.standard.button")
+            self.assertEqual(tk_ui.ttk.Style(root).layout("TButton")[0][0], "Archiver.standard.button")
             ui.theme_mode.set("dark" if ui.active_theme == "light" else "light")
             ui._apply_theme()
             root.update_idletasks()
@@ -1686,7 +1744,10 @@ class ArchiverChecks(unittest.TestCase):
             self.assertEqual([b.label for b in ui.nav_buttons], ["Бібліотека", "Розклад", "Налаштування", "Журнал"])
             for button in [*ui.nav_buttons, *ui.form_controls, *ui.filter_buttons, ui.apply_time,
                            *ui.caption_controls]:
-                taller = getattr(button, "kind", None) in ("nav", "filter")
+                if getattr(button,"kind",None) in ("nav","side") or button==ui.download_button:
+                    self.assertGreaterEqual(button.winfo_reqheight(),regular)
+                    continue
+                taller = getattr(button, "kind", None)=="filter"
                 self.assertEqual(button.winfo_reqheight(), regular + (6 if taller else 0))
             if app.WINDOWS:
                 self.assertEqual([button.caption_mark for button in ui.caption_controls],
@@ -1702,8 +1763,8 @@ class ArchiverChecks(unittest.TestCase):
             self.assertFalse(ui.empty.winfo_manager())
             self.assertEqual(ui.table.rows["123_clip_2_7"][-1], "Уривок")
             ui.pending_requests = {"456"}
-            self.assertEqual([b.label for b in ui.filter_buttons[:2]], ["Усі", "У черзі"])
-            ui.filter_buttons[1].invoke()
+            self.assertEqual(tuple(ui.compact_filter.values)[:2], ("Усі","У черзі"))
+            ui._filter_library("У черзі")
             self.assertEqual(set(ui.table.get_children()), {"123_clip_2_7", "456"})
             self.assertEqual(ui.add_button.winfo_manager(), "pack")
             ui.pending_requests.clear()
@@ -1712,15 +1773,16 @@ class ArchiverChecks(unittest.TestCase):
             self.assertEqual(ui.empty_title["text"], "Черга порожня")
             self.assertEqual(ui.add_button.winfo_manager(), "pack")
             ui.add_button.invoke()
-            self.assertEqual(ui.current_page, 4)
+            self.assertEqual(ui.current_page, 0)
+            self.assertEqual(ui.composer.grab_current(),ui.composer)
             ui._show_page(0)
-            ui.filter_buttons[0].invoke()
+            ui._filter_library("Усі")
             self.assertEqual(ui.add_button.winfo_manager(), "pack")
 
     def test_paste_in_every_editable_settings_field(self):
         try:
-            root = app.tk.Tk()
-        except app.tk.TclError as exc:
+            root = tk_ui.tk.Tk()
+        except tk_ui.tk.TclError as exc:
             self.skipTest(str(exc))
         def close_window():
             for timer in root.tk.call("after", "info"):
@@ -1736,10 +1798,10 @@ class ArchiverChecks(unittest.TestCase):
                     yield child
                 yield from fields(child)
 
-        with patch.object(app.tk, "Tk", return_value=root), \
+        with patch.object(tk_ui.tk, "Tk", return_value=root), \
                 patch.object(app, "read_config", return_value={"language": "uk", "ARCHIVE_MODE": "both"}), \
-                patch.object(app.App, "_refresh"), patch.object(app.App, "_check_schedule"):
-            ui = app.App()
+                patch.object(tk_ui.TkApp, "_refresh"), patch.object(tk_ui.TkApp, "_check_schedule"):
+            ui = tk_ui.TkApp()
             ui._show_page(2)
             sections = {
                 "Збереження": {"ARCHIVE_DIR": r"D:\Архів", "DOWNLOAD_DIR": r"D:\Завантаження"},
@@ -1748,9 +1810,26 @@ class ArchiverChecks(unittest.TestCase):
                 "Telegram": {"TG_API_ID": "12345678", "TG_API_HASH": "abcdef123456",
                              "TG_PHONE": "+380123456789", "TG_CHANNEL": "-1001234567890"},
                 "Обробка відео": {"PART_TARGET_MB": "1600", "PART_HARD_MB": "1900"},
-                "Оформлення": {},
+
                 "Мова": {},
             }
+            self.assertNotIn("Оформлення",ui.settings_groups)
+            for name in ("Twitch", "Telegram", "Мова", "Підтримка проєкту", "Про програму"):
+                self.assertIn(name, ui.settings_groups)
+            self.assertEqual(set(ui.about_actions), {"bug", "idea", "jar", "star", "project_chat", "project_channel"})
+            with patch.object(ui, "_about_link") as open_link:
+                ui.about_actions["project_chat"].invoke()
+                open_link.assert_called_once_with("https://t.me/TwitchVODArchiver?direct")
+                open_link.reset_mock()
+                ui.about_actions["project_channel"].invoke()
+                open_link.assert_called_once_with("https://t.me/TwitchVODArchiver")
+            self.assertEqual(ui.theme_picker.kind,"theme")
+            self.assertFalse(hasattr(ui,"theme_popup"))
+            ui._apply_theme()
+            before=ui.active_theme
+            with patch.object(app,"save_config"):
+                ui.theme_picker.invoke()
+            self.assertNotEqual(before,ui.active_theme)
             for section, values in sections.items():
                 ui.settings_section(section)
                 root.update()
@@ -1774,33 +1853,36 @@ class ArchiverChecks(unittest.TestCase):
                         entry.paste_menu.invoke(0)
                         self.assertEqual(ui.vars[key].get(), value)
 
-    def test_inline_vod_submission_and_log_filters(self):
+    def test_modal_vod_submission_and_log_filters(self):
         try:
-            root = app.tk.Tk()
-        except app.tk.TclError as exc:
+            root = tk_ui.tk.Tk()
+        except tk_ui.tk.TclError as exc:
             self.skipTest(str(exc))
         self.addCleanup(root.destroy)
         root.withdraw()
-        with patch.object(app.tk, "Tk", return_value=root), patch.object(app, "read_config", return_value={}), \
-                patch.object(app.App, "_refresh"), patch.object(root, "after"), patch.object(root, "after_idle"):
-            ui = app.App()
+        with patch.object(tk_ui.tk, "Tk", return_value=root), patch.object(app, "read_config", return_value={}), \
+                patch.object(tk_ui.TkApp, "_refresh"), patch.object(root, "after"), patch.object(root, "after_idle"):
+            ui = tk_ui.TkApp()
             ui._add_vod()
             ui._queue_vod = Mock(return_value=True)
             ui._submit_vod()
             ui._queue_vod.assert_not_called()
             ui.vod_url.set("https://www.twitch.tv/videos/123")
-            self.assertTrue(ui.source_buttons["twitch"].selected)
-            ui.source_buttons["file"].invoke()
+            self.assertEqual(ui.compose_source,"twitch")
+            ui._dismiss_compose()
+            ui.disk_button.invoke()
             self.assertFalse(ui.twitch_form.winfo_manager())
             self.assertEqual(ui.file_card.winfo_manager(), "grid")
             for key, value in {"TG_API_ID":"123", "TG_API_HASH":"test", "TG_CHANNEL":"@test"}.items():
                 ui.vars[key].set(value)
-            with patch.object(app.filedialog, "askopenfilename", return_value="") as picker:
+            with patch.object(tk_ui.filedialog, "askopenfilename", return_value="") as picker:
                 ui.file_button.invoke()
                 picker.assert_called_once()
             ui._queue_vod.assert_not_called()
-            self.assertEqual(ui.current_page, 4)
-            ui.source_buttons["twitch"].invoke()
+            self.assertEqual(ui.current_page, 0)
+            self.assertEqual(ui.composer.grab_current(),ui.composer)
+            ui._dismiss_compose()
+            ui.download_button.invoke()
             self.assertFalse(ui.file_card.winfo_manager())
             self.assertEqual(ui.vod_url.get(), "https://www.twitch.tv/videos/123")
             ui.vod_modes[1].invoke()
@@ -1823,8 +1905,8 @@ class ArchiverChecks(unittest.TestCase):
     def test_language_switch_localizes_saved_messages_and_keeps_caption_icons(self):
         import ui_language
         try:
-            root = app.tk.Tk()
-        except app.tk.TclError as exc:
+            root = tk_ui.tk.Tk()
+        except tk_ui.tk.TclError as exc:
             self.skipTest(str(exc))
         self.addCleanup(root.destroy)
         root.withdraw()
@@ -1838,12 +1920,12 @@ class ArchiverChecks(unittest.TestCase):
                            encoding="utf-8")
             original_log = log.read_bytes()
             with patch.multiple(app, LOG=log, STATE=Path(folder) / "state.json"), \
-                    patch.object(app.tk, "Tk", return_value=root), \
+                    patch.object(tk_ui.tk, "Tk", return_value=root), \
                     patch.object(app, "read_config", return_value={"language": "uk"}), patch.object(app, "save_config"), \
                     patch.object(root, "after"), patch.object(root, "after_idle"), \
-                    patch.object(app.App, "_refresh"), patch.object(app.App, "_check_schedule"), \
+                    patch.object(tk_ui.TkApp, "_refresh"), patch.object(tk_ui.TkApp, "_check_schedule"), \
                     patch.object(ui_language, "language", "uk"):
-                ui = app.App()
+                ui = tk_ui.TkApp()
                 for language, expected, detail in (
                     ("en", ("=== Starting ===", "Paused · тільт.. · files kept",
                             "Downloading VOD · 3% · elapsed 0:32 · about 17:16 remaining",

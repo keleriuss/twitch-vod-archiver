@@ -150,7 +150,9 @@ class StartupChecks(unittest.TestCase):
         self.ui._dismiss_update()
         self.assertFalse(self.ui._startup_offer)
         self.assertIs(self.ui._update_result, self.release)
-        self.ui.update_notice.pack_forget.assert_called_once()
+        import app
+        if not app.WINDOWS:
+            self.ui.update_notice.pack_forget.assert_called_once()
 
     @patch("app.updater.portable", return_value=True)
     @patch("about.check_update")

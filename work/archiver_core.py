@@ -1,6 +1,24 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Twitch VOD Archiver worker. Start through app.py to load settings and credentials."""
+"""Щоденний архіватор: Twitch VOD -> Telegram-канал (без Telegram Premium, ліміт 2 ГБ на файл).
+
+Запуск раз на день (Task Scheduler на Windows або cron). Налаштування лише через змінні середовища,
+стан у state.json (сумісний зі старим 1.py).
+
+Що робить за запуск:
+  1. Отримує список архівів каналу через Twitch Helix API.
+   2. Якщо стрім іде зараз, пропускає VOD саме цього ефіру.
+  3. Для кожного нового VOD: качає в максимальній якості (res, потім fps), ріже на частини
+     без перекодування, заливає в канал альбомами по 10 відео (у каналі це один блок),
+     чистить диск.
+  4. Прогрес пишеться в state.json після кожного альбому. Якщо заливка перервалась,
+     наступного разу продовжить з першого незалитого альбому, а не з нуля.
+
+Потрібно: Python 3.9+, ffmpeg + ffprobe в PATH, pip install yt-dlp telethon cryptg requests
+Telegram: вхід від імені твого акаунта. Один раз вручну: python archiver_final.py --login
+(попросить номер телефону, код і, якщо є, пароль 2FA). Далі сесія зберігається в tg.session.
+Перший запуск: лише реєструє наявні VOD як оброблені (FIRST_RUN_DOWNLOADS=true, щоб залити й їх).
+"""
 from __future__ import annotations
 
 import asyncio
@@ -49,6 +67,12 @@ LOG_FILE = BASE_DIR / "archiver.log"
 TG_SESSION_FILE = str(BASE_DIR / "tg.session")
 DOWNLOAD_DIR = Path(_env("DOWNLOAD_DIR", str(BASE_DIR / "downloads")))
 ARCHIVE_MODE = _env("ARCHIVE_MODE", "telegram")
+MANUAL_DISK_ONLY = False
+
+def destination_for(key,entry):
+    if str(key).startswith("file_"):return "telegram"
+    mode=entry.get("archive_mode")
+    return mode if mode in ("both","telegram","disk") else ARCHIVE_MODE
 ARCHIVE_DIR = Path(_env("ARCHIVE_DIR", str(BASE_DIR / "archive"))).resolve()
 REQUEST_DIR = BASE_DIR / "requests"
 PROGRESS_FILE = BASE_DIR / "progress.json"
@@ -258,7 +282,11 @@ def remove_from_queue(video_id: str, *, from_library: bool = False) -> int:
     return 0
 
 
-def report_progress(message: str, percent: int | None = None, *, journal: bool = True) -> None:
+_transfer_sample = None
+
+def report_progress(message: str, percent: int | None = None, *, journal: bool = True,
+                    transferred=None, speed=None, eta=None) -> None:
+    global _transfer_sample
     global _logged_stage, _stage_started, _stage_logged, _logged_percent
     check_pause()
     stage = (active_run_id, active_job_id, message)
@@ -266,6 +294,8 @@ def report_progress(message: str, percent: int | None = None, *, journal: bool =
     changed = stage != _logged_stage or (percent is not None and percent < _logged_percent)
     if changed:
         _stage_started = now
+        if not journal:
+            _logged_stage, _logged_percent, _stage_logged = stage, percent if percent is not None else -1, now
     if journal and (changed or (percent is not None and (percent // 10 > _logged_percent // 10 or now - _stage_logged >= 30))):
         detail = tr(' · {0}% · минуло {1}').format(percent, elapsed_text(now - _stage_started)) if percent is not None else ""
         if percent is not None and 0 < percent < 100 and now - _stage_started >= 5:
@@ -276,6 +306,21 @@ def report_progress(message: str, percent: int | None = None, *, journal: bool =
     try:
         progress = {"message": message, "percent": percent, "run_id": active_run_id, "job_id": active_job_id,
                     "updated_at": datetime.now().astimezone().isoformat(timespec="seconds")}
+        if isinstance(transferred,(int,float)) and transferred>=0:
+            if _transfer_sample and _transfer_sample[0]==stage and transferred>=_transfer_sample[1]:
+                elapsed=now-_transfer_sample[2]
+                if elapsed>=0.45:
+                    if not speed:speed=(transferred-_transfer_sample[1])/elapsed
+                    _transfer_sample=(stage,transferred,now,speed)
+                elif not speed:speed=_transfer_sample[3]
+            else:
+                _transfer_sample=(stage,transferred,now,speed)
+        else:
+            _transfer_sample=None
+        if isinstance(speed,(int,float)) and 0<speed<1e14:progress["speed_bps"]=int(speed)
+        if eta is None and not changed and percent and 0<percent<100 and now-_stage_started>=4 and _logged_percent>=0:
+            eta=(now-_stage_started)*(100-percent)/percent
+        if isinstance(eta,(int,float)) and 0<=eta<3600000:progress["eta_s"]=round(eta)
         tmp.write_text(json.dumps(progress, ensure_ascii=False),
                        encoding="utf-8")
         os.replace(tmp, PROGRESS_FILE)
@@ -331,6 +376,8 @@ def merge_queue(state: dict, archives: list[dict], discovered: bool, *, local_on
             options = json.loads(raw) if raw else {}
             if not isinstance(options, dict):
                 raise ValueError("JSON object required")
+            if "archive_mode" in options and options["archive_mode"] not in ("telegram","disk","both"):
+                raise ValueError("Invalid destination")
             if "skip_twitch_vod" in options:
                 source_id = options["skip_twitch_vod"]
                 if not (video_id.startswith("file_") and isinstance(source_id, str)
@@ -359,6 +406,8 @@ def merge_queue(state: dict, archives: list[dict], discovered: bool, *, local_on
             (REQUEST_DIR / f"{video_id}.pause").unlink(missing_ok=True)
             log.info(tr('Продовження за запитом користувача · %s'), entry.get("title") or video_id)
         if options and not options.get("resume_paused"):
+            if "archive_mode" in options and not entry.get("pending_album") and not entry.get("parts_done"):
+                entry["archive_mode"]=options.pop("archive_mode")
             if video_id.startswith("file_"):
                 if not entry.get("source_file"):
                     path = Path(options["source_file"])
@@ -381,7 +430,7 @@ def merge_queue(state: dict, archives: list[dict], discovered: bool, *, local_on
                     entry["skip_full"] = options["skip_full"] is True
                     if entry["skip_full"] and entry.get("status") == "ok":
                         mark_full_vod_skipped(seen, video_id)
-        if entry.get("status") != "ok" and (entry.get("status") != "local" or ARCHIVE_MODE != "disk"):
+        if entry.get("status") != "ok" and (entry.get("status") != "local" or destination_for(video_id,entry) != "disk"):
             entry.update(status="queued", priority=True)
             entry.pop("skipped_for_clip", None)
             entry.pop("invalid_downloads", None)
@@ -392,7 +441,7 @@ def merge_queue(state: dict, archives: list[dict], discovered: bool, *, local_on
     pending_clips = {
         source_id for job, entry in seen.items()
         if (entry.get("status") == "paused" or entry.get("status") not in INACTIVE_STATUSES)
-        and (ARCHIVE_MODE != "disk" or job.startswith("file_"))
+        and destination_for(job,entry) != "disk"
         and (source_id := full_vod_to_skip(job, entry))
     }
     return sorted(
@@ -698,7 +747,7 @@ def download_vod(url: str, vod_dir: Path, expected_seconds: float = 0, entry: di
             percent = min(99, int(data.get("downloaded_bytes", 0) * 100 / total))
             if percent > last_percent:
                 last_percent = percent
-                report_progress(tr('Завантаження VOD'), percent, journal=False)
+                report_progress(tr('Завантаження VOD'), percent, journal=False, transferred=data.get('downloaded_bytes'), speed=data.get('speed'),eta=data.get('eta'))
         elif data["status"] == "finished":
             report_progress(tr('Перевірка завантаженого файла'))
 
@@ -910,6 +959,9 @@ def split_for_telegram(src: Path, vod_dir: Path | None = None, *, part_ready=Non
 
 
 # ----------------------------- telegram -------------------------------------
+TELEGRAM_WAITS = (errors.FloodWaitError, errors.FloodPremiumWaitError)
+
+
 def is_temporary(exc: BaseException) -> bool:
     if isinstance(exc, DownloadError):
         cause = exc.exc_info[1] if exc.exc_info else None
@@ -923,7 +975,7 @@ def is_temporary(exc: BaseException) -> bool:
         return exc.status in (408, 429) or 500 <= exc.status <= 599
     if isinstance(exc, (requests.exceptions.SSLError, CertificateVerifyError)):
         return False
-    if isinstance(exc, errors.FloodWaitError):
+    if isinstance(exc, TELEGRAM_WAITS):
         return exc.seconds <= 300
     if isinstance(exc, socket.gaierror):
         return True
@@ -950,15 +1002,24 @@ async def telegram_step(operation):
             await asyncio.gather(task, return_exceptions=True)
 
 
+async def wait_telegram_limit(exc, sent=None, total=None):
+    # Server-directed delays are not network failures. Keep Stop responsive even
+    # during a long wait, without putting the sleep under the upload idle timeout.
+    seconds = max(1, exc.seconds)
+    report_progress(tr('Telegram · пауза на {0} с').format(seconds),
+                    sent * 100 // total if total else None, journal=False, transferred=sent)
+    await telegram_step(lambda: asyncio.sleep(seconds))
+    check_pause()
+
+
 async def retry_telegram(operation, label: str):
-    for attempt in range(1, TELEGRAM_ATTEMPTS + 1):
+    attempt = 1
+    while True:
         try:
             return await telegram_step(operation)
-        except errors.FloodWaitError as exc:
-            if exc.seconds > 3600 or attempt == TELEGRAM_ATTEMPTS:
-                raise
-            wait = exc.seconds
-            report_progress(tr('Обмеження Telegram · очікування {0} хв').format(math.ceil(wait / 60)))
+        except TELEGRAM_WAITS as exc:
+            await wait_telegram_limit(exc)
+            continue
         except (OSError, errors.ServerError, errors.TimedOutError, errors.RpcCallFailError) as exc:
             if attempt == TELEGRAM_ATTEMPTS:
                 raise
@@ -966,6 +1027,7 @@ async def retry_telegram(operation, label: str):
             log.warning("Telegram: %s: %s", label, exc)
             report_progress(tr('Telegram · повтор через {0} с').format(wait))
         log.warning(tr('Telegram: %s. Спроба %d/%d через %d с.'), label, attempt + 1, TELEGRAM_ATTEMPTS, wait)
+        attempt += 1
         if active_job_id:
             for _ in range(wait):
                 check_pause()
@@ -1100,7 +1162,7 @@ async def upload_blocks(client, file, record, progress, persist):
     count = math.ceil(size / TG_BLOCK)
     big = size > 10 * 1024 ** 2
     file_id = record["id"]
-    next_block = record.get("next", 0)
+    next_block = record.setdefault("next", 0)
     if not 0 <= next_block <= count:
         raise RuntimeError(tr('Пошкоджено збережену позицію передачі файла.'))
     progress(min(size, next_block * TG_BLOCK), size)
@@ -1115,10 +1177,17 @@ async def upload_blocks(client, file, record, progress, persist):
                 raise RuntimeError(tr('Розмір файла змінився під час передачі.'))
             request = (functions.upload.SaveBigFilePartRequest(file_id, number, count, block) if big
                        else functions.upload.SaveFilePartRequest(file_id, number, block))
-            try:
-                accepted = await asyncio.wait_for(client(request), TELEGRAM_UPLOAD_IDLE_SECONDS)
-            except TimeoutError as exc:
-                raise OSError(tr('Telegram не підтвердив блок {0} за {1} с.').format(number + 1, TELEGRAM_UPLOAD_IDLE_SECONDS)) from exc
+            while True:
+                try:
+                    accepted = await asyncio.wait_for(client(request), TELEGRAM_UPLOAD_IDLE_SECONDS)
+                    break
+                except TELEGRAM_WAITS as exc:
+                    # Reuse exactly this file ID, block number and payload. The
+                    # server has not accepted this block, so do not advance next.
+                    persist()
+                    await wait_telegram_limit(exc, number * TG_BLOCK, size)
+                except TimeoutError as exc:
+                    raise OSError(tr('Telegram не підтвердив блок {0} за {1} с.').format(number + 1, TELEGRAM_UPLOAD_IDLE_SECONDS)) from exc
             if not accepted:
                 raise OSError(tr('Telegram не підтвердив блок {0}.').format(number + 1))
             record["next"] = number + 1
@@ -1347,7 +1416,7 @@ async def upload_parts(client: TelegramClient, entity, files: list[Path], captio
                 percent = min(100, int(sent * 100 / total)) if total else 0
                 if percent != progress.last:
                     progress.last = percent
-                    report_progress(label, percent, journal=False)
+                    report_progress(label, percent, journal=False, transferred=sent)
 
             progress.last = -1
             duration, width, height, _ = await asyncio.to_thread(probe, file)
@@ -1474,7 +1543,7 @@ def archive_source(src: Path, video_id: str, entry: dict, state: dict) -> Path:
                 copied += len(block)
                 percent = int(copied * 100 / size)
                 if percent != previous:
-                    report_progress(tr('Копіювання оригіналу до архіву'), percent)
+                    report_progress(tr('Копіювання оригіналу до архіву'), percent, transferred=copied)
                     previous = percent
             destination_file.flush()
             os.fsync(destination_file.fileno())
@@ -1674,6 +1743,18 @@ def notify_download_started(title: str) -> None:
 
 
 async def process_vod(get_destination, v: dict, entry: dict, state: dict, *, scheduled=False) -> dict:
+    # The worker owns one job at a time. Legacy storage helpers read the active mode.
+    global ARCHIVE_MODE
+    default=ARCHIVE_MODE
+    ARCHIVE_MODE=destination_for(v["id"],entry)
+    try:
+        if ARCHIVE_MODE in ("both","disk") and ARCHIVE_DIR.is_relative_to(DOWNLOAD_DIR.resolve()):
+            raise RuntimeError(tr('Вибери папку архіву поза папкою тимчасових завантажень.'))
+        return await process_recording(get_destination,v,entry,state,scheduled=scheduled)
+    finally:
+        ARCHIVE_MODE=default
+
+async def process_recording(get_destination, v: dict, entry: dict, state: dict, *, scheduled=False) -> dict:
     video_id = str(v["id"])
     title = (v.get("title") or tr('без назви')).strip()
     imported = video_id.startswith("file_")
@@ -1788,7 +1869,9 @@ async def process_vod(get_destination, v: dict, entry: dict, state: dict, *, sch
 
                 def stream_progress(message, percent):
                     nonlocal on_started
-                    report_progress(message, percent, journal=percent is None)
+                    try: written=partial.stat().st_size if percent is not None else None
+                    except OSError: written=None
+                    report_progress(message, percent, journal=percent is None, transferred=written)
                     if on_started and percent is not None:
                         on_started()
                         on_started = None
@@ -2001,7 +2084,7 @@ async def process_all(todo: list[dict], state: dict, discovered: bool = True, *,
                 temporary = await process_vod(get_destination, v, entry, state, scheduled=scheduled)
                 check_pause()
                 active_job_id = None
-                disk_only = ARCHIVE_MODE == "disk" and not video_id.startswith("file_")
+                disk_only = destination_for(video_id,entry)=="disk"
                 if TEST_MAX_MINUTES and not video_id.startswith("file_"):
                     seen.pop(video_id, None)  # тест: VOD не вважається залитим
                     log.warning(tr('Тестовий режим: VOD не позначено як залитий, його ще можна залити повністю.'))
@@ -2315,7 +2398,7 @@ def run_locked(*, scheduled: bool = False) -> tuple[int, str | None]:
     retry_pending_cleanup(state)
     clean_old_invalid_vods()
     local_only = "--local-files" in sys.argv
-    discovery_enabled = not local_only and not resume and bool(CLIENT_ID and CLIENT_SECRET and STREAMER_LOGIN)
+    discovery_enabled = not MANUAL_DISK_ONLY and not local_only and not resume and bool(CLIENT_ID and CLIENT_SECRET and STREAMER_LOGIN)
     if discovery_enabled and state["broadcaster"] != STREAMER_LOGIN:
         state.update(broadcaster=STREAMER_LOGIN, primed=False, last_check=None)
     was_primed = state.get("primed")
@@ -2347,6 +2430,7 @@ def run_locked(*, scheduled: bool = False) -> tuple[int, str | None]:
             state["seen"].setdefault(video_id, {"status": "queued"})
     todo = []
     for video in merge_queue(state, archives, discovered, local_only=local_only):
+        if MANUAL_DISK_ONLY and video.get("archive_mode")!="disk":continue
         if local_only and not video["id"].startswith("file_"):
             continue
         if not discovery_enabled and not video.get("priority") and not (resume and video.get("status") == "queued"):

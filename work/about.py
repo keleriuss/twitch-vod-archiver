@@ -16,6 +16,8 @@ import requests
 REPO = "https://github.com/keleriuss/twitch-vod-archiver"
 LATEST = "https://api.github.com/repos/keleriuss/twitch-vod-archiver/releases/latest"
 JAR = "https://send.monobank.ua/jar/AeGTwjxReX"
+PROJECT_CHANNEL = "https://t.me/TwitchVODArchiver"
+PROJECT_CHAT = PROJECT_CHANNEL + "?direct"
 
 
 def guide_url(language):

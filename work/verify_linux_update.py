@@ -82,7 +82,8 @@ def verify_startup_notice(folder):
     import shutil
 
     folder.mkdir()
-    shutil.copyfile(Path(__file__).with_name("app.py"), folder / "app.py")
+    for name in ("app.py", "tk_ui.py", "recording.py"):
+        shutil.copyfile(Path(__file__).with_name(name), folder / name)
     sys.path.insert(0, str(folder))
     import app
     assert app.ROOT == folder
@@ -128,6 +129,8 @@ def verify_startup_notice(folder):
             check.assert_called_once()
             print("Startup notice OK · UK/EN, both themes, two sizes, cancel, later and manual update")
         finally:
+            for timer in ui.root.tk.call("after", "info"):
+                ui.root.after_cancel(timer)
             ui.root.destroy()
 
 

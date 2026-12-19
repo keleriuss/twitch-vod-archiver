@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-# Debian 12 build tools: python3-venv python3-tk libpython3.11 gcc make libc6-dev nasm pkg-config binutils fonts-dejavu-core.
+# Debian 12 build tools: python3-venv python3-tk libpython3.11 gcc make libc6-dev nasm pkg-config binutils fonts-dejavu-core libwebkit2gtk-4.1-dev.
 if [[ $# != 1 || $(uname -s) != Linux || $(uname -m) != x86_64 ]]; then
     printf 'Usage on Linux x86_64: bash build_linux.sh NEW_OUTPUT_DIRECTORY\n' >&2
     exit 2
@@ -35,6 +35,7 @@ python="$build/venv/bin/python"
     "$src/$app.spec"
 
 bundle="$build/dist/$app"
+bash "$src/build_linux_window.sh" "$bundle/_internal/desktop"
 mkdir -- "$bundle/bin" "$bundle/licenses" "$bundle/fonts"
 cp -- "$src/README.md" "$bundle/README.md"
 cp -- "$src/GUIDE.en.md" "$bundle/GUIDE.en.md"
@@ -72,13 +73,13 @@ curl --fail --silent --show-error --location "https://deb.debian.org/debian/pool
         --disable-everything --disable-shared --enable-static --enable-small \
         --enable-avcodec --enable-avformat --enable-avfilter --enable-swresample --enable-swscale \
         --enable-demuxer=hls,mov,mpegts,matroska,flv,aac,mp3,concat --enable-indev=lavfi \
-        --enable-muxer=mp4,mov,segment,mpegts,adts,matroska,null \
+        --enable-muxer=image2pipe,mp4,mov,segment,mpegts,adts,matroska,null \
         --enable-parser=aac,aac_latm,av1,h264,hevc,mp3,mpegvideo,opus,vp8,vp9,mpeg4video \
         --enable-decoder=h264,hevc,aac,mp3,opus,vorbis,pcm_s16le,mpeg2video,mpeg4,vp8,vp9,av1,wrapped_avframe \
-        --enable-encoder=libx264,aac,mpeg4,wrapped_avframe,pcm_s16le \
+        --enable-encoder=mjpeg,libx264,aac,mpeg4,wrapped_avframe,pcm_s16le \
         --enable-bsf=aac_adtstoasc,h264_mp4toannexb,hevc_mp4toannexb,vp9_superframe,extract_extradata \
         --enable-protocol=file,pipe,http,httpproxy,tcp,crypto,data \
-        --enable-filter=testsrc2,sine,aresample,format,aformat,scale,trim,atrim,null,anull,buffer,buffersink,abuffer,abuffersink
+        --enable-filter=pad,testsrc2,sine,aresample,format,aformat,scale,trim,atrim,null,anull,buffer,buffersink,abuffer,abuffersink
     make -j "$jobs" ffmpeg ffprobe
     install -m 755 ffmpeg ffprobe "$bundle/bin/"
     cp -- COPYING.GPLv2 COPYING.LGPLv2.1 LICENSE.md "$bundle/licenses/"

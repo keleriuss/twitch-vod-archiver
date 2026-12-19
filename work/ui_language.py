@@ -103,6 +103,24 @@ def display_saved_message(text):
 
 
 ENGLISH = {
+    "Не вдалося запустити інтерфейс Linux. Перевірте WebKitGTK 4.1.": "Could not start the Linux interface. Check WebKitGTK 4.1.",
+    "Нове завантаження": "New download",
+    "Завантажити": "Download",
+    "Додатково": "More options",
+    "Пошук": "Search",
+    "Вставте посилання на Twitch VOD": "Paste a Twitch VOD link",
+    "Спочатку нові": "Newest first",
+    "Спочатку давніші": "Oldest first",
+    "За назвою": "By title",
+    "За тривалістю": "By duration",
+    "Записів не знайдено": "No matching recordings",
+    "Змініть запит або очистьте поле пошуку.": "Change or clear your search.",
+    "Тривалість": "Duration",
+    "Розмір": "Size",
+    "Запис": "Recording",
+    "МБ": "MB",
+    "ГБ": "GB",
+    "Завантаження": "Downloading",
     "Оновлення": "Update",
     "Дочекайтеся завершення роботи або зупиніть чергу й повторіть спробу.": "Wait for processing to finish or stop the queue and try again.",
     "Установити версію {0}? Програма перезапуститься. Налаштування, бібліотека та сесія Telegram залишаться на місці.": "Install version {0}? The app will restart. Your settings, library and Telegram session will be preserved.",
@@ -126,7 +144,14 @@ ENGLISH = {
     "Перевірити оновлення": "Check for updates",
     "Завантажити": "Download",
     "Опис змін ↗": "Release notes ↗",
+    "Довідка та проєкт": "Help and project",
+    "Підтримка проєкту": "Support the project",
+    "Ліцензії": "Licenses",
     "Зворотний зв’язок": "Feedback",
+    "Зворотний зв’язок на GitHub": "GitHub feedback",
+    "Написати розробнику": "Message the developer",
+    "Telegram-канал": "Telegram channel",
+    "Пишіть приватно або стежте за новинами й оновленнями програми в каналі.": "Send a private message or follow the channel for news and app updates.",
     "Подяка": "Support the project",
     "Звернення на GitHub публічні. Не додавайте ключі чи особисті дані.": "GitHub issues are public. Leave out keys and personal information.",
     "Підтримайте розробку через банку або натисніть Star на сторінці GitHub.": "Support development via monobank or click Star on the GitHub project page.",
@@ -252,7 +277,6 @@ ENGLISH = {
     'Немає каналів, у яких цей обліковий запис може публікувати. Перевірте права адміністратора.': 'This account cannot post to any channels. Check your admin permissions.',
     'Не вдалося підключитися до Telegram.': 'Could not connect to Telegram.',
     'Тема програми': 'App theme',
-    'Імпортувати зі старої папки': 'Import from an old folder',
     'Автоматизація / Пошук нових VOD': 'Automation / VOD discovery',
     'Щоденний пошук VOD': 'Daily VOD check',
     'ПЕРЕВІРКА КАНАЛУ': 'CHANNEL CHECK',
@@ -344,12 +368,6 @@ ENGLISH = {
     'Пароль 2FA': 'Two-step verification password',
     'Вхід у Telegram виконано': 'Signed in to Telegram',
     'Не вдалося увійти в Telegram': 'Could not sign in to Telegram',
-    'Виберіть папку старого Twitch VOD Archiver': 'Choose the previous Twitch VOD Archiver folder',
-    'Перенесення даних': 'Import data',
-    'У вибраній папці немає state.json, tg.session або run.bat.': 'The selected folder contains no state.json, tg.session or run.bat.',
-    'налаштування з run.bat': 'settings from run.bat',
-    'Перенесено: ': 'Imported: ',
-    'Потрібні файли вже є поруч із програмою.': 'The required files are already in the app folder.',
     'Завдання зупинено': 'Job paused',
     'Вибери цей запис у бібліотеці й натисни «Продовжити».': 'Select this recording in the library and click Resume.',
     'Черга VOD': 'VOD queue',
@@ -505,6 +523,7 @@ ENGLISH.update({
     'Контрольна сума · частина {0} із {1}': 'Checksum · part {0} of {1}',
     'Готово: %d частин; найбільша %.0f МБ': 'Ready: %d parts, largest %.0f MB',
     'Не вдалося нарізати відео на частини допустимого розміру. Завеликі частини: {0}. Оригінал збережено.': 'Could not split the video within the size limit. Oversized parts: {0}. Original kept.',
+    'Telegram · пауза на {0} с': 'Telegram · waiting {0} s',
     'Обмеження Telegram · очікування {0} хв': 'Telegram rate limit · waiting {0} min',
     'Telegram · повтор через {0} с': 'Telegram · retry in {0} s',
     'Telegram: %s. Спроба %d/%d через %d с.': 'Telegram: %s. Attempt %d/%d in %d s.',
@@ -662,4 +681,20 @@ ENGLISH.update({
     'Не вдалося показати сповіщення Windows.': 'Could not show the Windows notification.',
     'Очікування нових фрагментів Twitch': 'Waiting for new Twitch fragments',
     'Вибраний діапазон виходить за межі доступного запису.': 'Selected range is outside the available recording.',
+})
+
+ENGLISH.update({
+    "Час":"Time", "Рівень":"Level", "Подія":"Event", "Черга":"Queue",
+    "МіБ/с":"MiB/s", "Пауза":"Paused", "Немає активних завдань":"No active jobs",
+    "Обчислення…":"Estimating…", "Зберегти":"Save", "Налаштування збережено":"Settings saved",
+    "Скасувати":"Cancel", "Зупинено":"Paused", "Журнал":"Log",
+})
+
+ENGLISH.update({"Усі записи":"All records","Найкраща":"Best","Диск і Telegram":"Disk and Telegram"})
+
+ENGLISH.update({"Прибрати":"Remove","Прибрати «{0}» з черги?":"Remove “{0}” from the queue?"})
+
+ENGLISH.update({
+    "Кількість частин в альбомі має бути цілим числом від 1 до 10.": "Enter a whole number from 1 to 10 for the album size.",
+    "Вибери принаймні одне місце збереження: диск або Telegram.": "Select at least one destination: disk or Telegram.",
 })

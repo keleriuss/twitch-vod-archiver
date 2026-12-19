@@ -7,7 +7,7 @@ from tkinter import font
 from PIL import Image, ImageDraw, ImageTk
 
 
-BUTTON_RADIUS = 7
+BUTTON_RADIUS = 4
 RASTER_SCALE = 4
 
 
@@ -60,6 +60,12 @@ def rounded(canvas, x, y, right, bottom, radius, fill, outline=""):
 
 # Each path uses the same 24-unit grid so the marks keep a consistent stroke.
 PATHS = {
+    "monitor": [[(2,4),(22,4),(22,17),(2,17),(2,4)],[(12,17),(12,21)],[(7,21),(17,21)]],
+    "send": [[(2,10),(22,2),(15,22),(10,14),(2,10)],[(10,14),(22,2)]],
+    "globe": [[(12,2),(19,5),(22,12),(19,19),(12,22),(5,19),(2,12),(5,5),(12,2)],[(2,12),(22,12)],[(12,2),(8,9),(8,15),(12,22),(16,15),(16,9),(12,2)]],
+    "info": [[(12,2),(19,5),(22,12),(19,19),(12,22),(5,19),(2,12),(5,5),(12,2)],[(12,10),(12,17)],[(12,6),(12,8)]],
+
+    "download": [[(12,2),(12,16)],[(6,10),(12,16),(18,10)],[(3,15),(3,21),(21,21),(21,15)]],
     "heart": [[(12,21),(3,12),(2,8),(3,5),(6,3),(9,3),(12,6),(15,3),(18,3),(21,5),(22,8),(21,12),(12,21)]],
     "star": [[(12,2),(15,9),(22,9),(17,14),(18,21),(12,18),(6,21),(7,14),(2,9),(9,9),(12,2)]],
     "problem": [[(12,2),(23,21),(1,21),(12,2)],[(12,9),(12,15)],[(12,17),(12,19)]],
@@ -135,7 +141,7 @@ class ButtonSkin:
                          (p["selected"], p["focus"]), (p["hover"], p["focus"]), (p["hover"], p["border"])),
             "primary": ((p["accent"], p["accent"]), (p["surface"], p["border"]),
                         (p["focus"], p["ink"]), (p["accent"], p["ink"]), (p["focus"], p["focus"])),
-            "caption": ((p["surface"], p["surface"]), (p["surface"], p["surface"]),
+            "caption": ((p["nav"], p["nav"]), (p["nav"], p["nav"]),
                         (p["selected"], p["focus"]), (p["hover"], p["focus"]), (p["hover"], p["hover"])),
         }
         size = 2 * BUTTON_RADIUS + 2
@@ -217,31 +223,29 @@ class Control(tk.Canvas):
         edge = p["border"] if self.kind in ("filter","outline") else fill
         if self.selected and self.kind=="filter":
             edge = p["accent"]
+        if self.kind=="nav":
+            fill=edge=p["hover"] if self.hover else bg
+            ink=p["accent"] if self.selected else p["ink"]
+        if self.kind=="ghost":ink=p["ink"]
+        if self.kind=="side":
+            edge=fill
+            ink=p["accent"] if self.selected else p["ink"]
         if self.kind=="primary":
-            fill, ink, edge = p["focus"] if self.hover else p["accent"],p["surface"],p["accent"]
+            fill, ink, edge = p["key_hover"] if self.hover else p["key"],"#1B160E",p["key"]
         self.configure(bg=bg)
         self.delete("all")
         w, h = self.winfo_width(), self.winfo_height()
         if w<4 or h<4: return
         rounded(self,1,1,w-1,h-1,BUTTON_RADIUS,fill,
                 p["focus"] if self.focus_get()==self else edge)
+        if self.kind=="nav" and self.selected:
+            self.create_rectangle(3,h-3,w-3,h,outline="",fill=p["accent"])
         if self.mark: icon(self,self.mark,10,(h-16)/2,16,ink)
         self.create_text(33 if self.mark else w/2,h/2,anchor="w" if self.mark else "center",
                          text=self.label,font=self.typeface,fill=ink)
 
 
-def duration_text(entry, clip):
-    seconds = entry.get("clip_seconds")
-    if seconds is None and not clip:
-        raw = str(entry.get("duration") or "")
-        m = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?",raw)
-        if raw and m:
-            h, minute, sec = (int(n or 0) for n in m.groups())
-            seconds = h*3600+minute*60+sec
-    if isinstance(seconds,(int,float)) and math.isfinite(seconds) and seconds>=0:
-        h, rem = divmod(int(seconds),3600)
-        return f"{h:02}:{rem//60:02}:{rem%60:02}"
-    return ""
+from recording import duration_text
 
 
 class RecordList(tk.Canvas):
@@ -251,11 +255,25 @@ class RecordList(tk.Canvas):
     def __init__(self, parent, family, on_select):
         super().__init__(parent, bd=0, highlightthickness=0, width=1, height=1, takefocus=True)
         self.on_select = on_select
+        self.expanded = None
+        self.active = (None,None)
+        self.head_height = 28
+        self.detail_height = 0
+        self.holder=tk.Frame(self,bd=0,highlightthickness=0)
+        self.holder.bind("<Configure>",self._resize_panel)
+        self.window=self.create_window(0,0,anchor="nw",window=self.holder,state="hidden")
+        self.bind("<Return>",lambda e:self.toggle())
+        self.bind("<space>",lambda e:self.toggle())
+        self.mono=font.Font(parent,family="Consolas",size=10)
+        self._cache={}
+        self._outstanding=set()
+        self._receiver=None
+        self.row_height=66
         self.rows = {}
         self.keys = []
         self.current = None
         self.palette = None
-        self.title_font = font.Font(parent, family=family, size=11, weight="bold")
+        self.title_font = font.Font(parent, family=family, size=10, weight="bold")
         self.meta_font = font.Font(parent, family=family, size=9)
         self.bind("<Configure>", self.paint)
         self.bind("<Button-1>", self.click)
@@ -270,7 +288,7 @@ class RecordList(tk.Canvas):
         self.bind("<FocusOut>", self.paint)
 
     def scroll(self, direction):
-        self.yview_scroll(direction,"units")
+        self.yview_scroll(direction*44,"units")
         self.paint()
         return "break"
 
@@ -280,72 +298,223 @@ class RecordList(tk.Canvas):
     def get_children(self):
         return tuple(self.keys)
 
-    def set_rows(self, rows):
-        self.rows = rows
-        self.keys = list(rows)
+    def attach(self, root, directory):
+        self.root_path,self.directory=root,directory
+        self.column_header=tk.Canvas(self.master,highlightthickness=0,bd=0,height=self.head_height,width=1)
+        self.column_header.pack(fill="x",before=self)
+        self.column_header.bind("<Configure>",self.paint)
+        self.bind("<Map>",self.paint,add="+")
+
+    def _resize_panel(self,event=None):
+        if not self.winfo_exists(): return
+        value=self.holder.winfo_reqheight() if self.expanded else 0
+        if value!=self.detail_height:
+            self.detail_height=value
+            self.paint()
+            if self.expanded and self.winfo_ismapped():
+                self.winfo_toplevel().after_idle(self._reveal)
+
+    def activity(self, key, percent):
+        if self.active!=(key,percent):
+            self.active=(key,percent)
+            self.paint()
+
+    def set_rows(self,rows):
+        self.rows=rows
+        self.keys=list(rows)
         if self.current not in rows:
-            self.current = next(iter(rows),None)
+            self.current=next(iter(rows),None)
+            self.expanded=None
             self.yview_moveto(0)
-        self.configure(scrollregion=(0,0,1,len(rows)*self.row_height),yscrollincrement=self.row_height)
+        self._resize_panel()
         self.paint()
+
+    def _top(self,index):
+        return index*self.row_height+(self.detail_height if self.expanded and index>self.keys.index(self.expanded) else 0)
+
+    def _index(self,y):
+        if self.expanded and y>=self.row_height*(self.keys.index(self.expanded)+1):
+            y-=self.detail_height
+        return max(0,int(y//self.row_height))
 
     def click(self,event):
         self.focus_set()
-        index=int(self.canvasy(event.y)//self.row_height)
-        if 0<=index<len(self.keys):
-            self.select(index)
+        index=self._index(self.canvasy(event.y))
+        if index<len(self.keys):self.select(index)
 
-    def select(self,index):
-        self.current=self.keys[index]
-        self.paint()
-        self.on_select()
-
-    def move_selection(self,delta):
-        if self.current is None: return "break"
-        index=max(0,min(len(self.keys)-1,self.keys.index(self.current)+delta))
-        top=index*self.row_height
-        start=self.canvasy(0)
-        if top<start or top+self.row_height>start+self.winfo_height():
-            offset=top if top<start else top+self.row_height-self.winfo_height()
-            self.yview_moveto(max(0,offset)/(len(self.keys)*self.row_height))
-        self.select(index)
+    def toggle(self):
+        if self.current is not None:self.select(self.keys.index(self.current))
         return "break"
 
+    def select(self,index):
+        key=self.keys[index]
+        self.expanded=None if self.expanded==key else key
+        self.current=key
+        self.on_select()
+        self._resize_panel()
+        self.paint()
+        if self.winfo_ismapped(): self.winfo_toplevel().after_idle(self._reveal)
+
+    def _reveal(self):
+        if not self.winfo_exists() or self.current not in self.rows:return
+        self._resize_panel()
+        pos=self._top(self.keys.index(self.current))
+        y=self.canvasy(0)
+        h=self.winfo_height()
+        bottom=pos+self.row_height+self.detail_height
+        if pos<y or bottom>y+h:
+            offset=pos if pos<y else max(0,min(pos,bottom-h))
+            self.yview_moveto(offset/max(1,len(self.keys)*self.row_height+self.detail_height))
+            self.paint()
+
+    def move_selection(self,delta):
+        if self.current is None:return "break"
+        n=max(0,min(len(self.keys)-1,self.keys.index(self.current)+delta))
+        if self.expanded:self.expanded=self.keys[n]
+        self.current=self.keys[n]
+        self.on_select()
+        self.paint()
+        if self.winfo_ismapped(): self.winfo_toplevel().after_idle(self._reveal)
+        return "break"
+
+    def _preview(self,path):
+        # Decode only actual archived local files, never remote URLs or arbitrary playlist inputs.
+        if not isinstance(path,str) or not path or not hasattr(self,"directory"):return None,None
+        import os,queue,threading
+        from pathlib import Path
+        name=Path(path)
+        folder=self.directory()
+        key=(folder,path)
+        if key in self._cache:return self._cache[key]
+        if (key in self._outstanding or len(self._outstanding)>=2 or (not self.winfo_ismapped() and not getattr(self,"web_preview",False))
+                or name.suffix.lower() not in (".mp4",".mkv",".ts",".webm") or not name.is_absolute()
+                or name.parent!=Path(folder) or name.drive.startswith(chr(92))):return None,None
+        if self._receiver is None:self._receiver=queue.Queue()
+        out=self._receiver
+        binary=self.root_path/"bin"/("ffmpeg.exe" if os.name=="nt" else "ffmpeg")
+        def decode():
+            import subprocess
+            pixels=size=None
+            try:
+                target=name.resolve(strict=True)
+                if target!=Path(folder).resolve(strict=True)/name.name or not target.is_file():return
+                size=target.stat().st_size
+                if not size or not binary.is_file():return
+                proc=subprocess.run([str(binary),"-nostdin","-v","error","-protocol_whitelist","file",
+                    "-format_whitelist","mov,matroska,webm,mpegts","-threads","1","-ss","1","-i",str(target),
+                    "-an","-sn","-frames:v","1","-vf","scale=88:50:force_original_aspect_ratio=decrease,pad=88:50:(ow-iw)/2:(oh-ih)/2",
+                    "-pix_fmt","rgb24","-f","rawvideo","pipe:1"],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+                    timeout=5,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+                if len(proc.stdout)==88*50*3:pixels=proc.stdout
+            except (OSError,RuntimeError,ValueError,subprocess.SubprocessError):pass
+            finally:out.put((key,pixels,size))
+        if not self._outstanding:self.after(100,self._drain)
+        self._outstanding.add(key)
+        threading.Thread(target=decode,daemon=True).start()
+        return None,None
+
+    def _drain(self):
+        changed=False
+        while not self._receiver.empty():
+            k,raw,size=self._receiver.get_nowait()
+            self._outstanding.discard(k)
+            image=ImageTk.PhotoImage(Image.frombytes("RGB",(88,50),raw),master=self) if raw else None
+            self._cache[k]=(image,size)
+            if len(self._cache)>96:self._cache.pop(next(iter(self._cache)))
+            changed=True
+        if self._outstanding:self.after(100,self._drain)
+        if changed:self.paint()
+
     def paint(self,event=None):
+        from ui_language import tr
         p=self.palette
-        self.delete("all")
-        if not p: return
-        self.configure(bg=p["base"])
+        if not p or not hasattr(self,"window"):return
+        self.delete("record")
         w=self.winfo_width()
-        if w<6: return
+        if w<6:return
         h=self.row_height
-        start=max(0,int(self.canvasy(0)//h))
-        end=min(len(self.keys), start+self.winfo_height()//h+3)
+        self.configure(bg=p["base"],scrollregion=(0,0,1,len(self.keys)*h+self.detail_height),yscrollincrement=1)
+        self.holder.configure(bg=p["base"])
+        if self.expanded:
+            self.itemconfigure(self.window,width=w,state="normal")
+            self.coords(self.window,0,(self.keys.index(self.expanded)+1)*h)
+        else:self.itemconfigure(self.window,state="hidden")
+        wide=w>=820
+        first=133 if wide else 105
+        state_x=w-(190 if wide else 155)
+        size_x=state_x-95
+        duration_x=(size_x if wide else state_x)-max(108,self.meta_font.measure(tr("Тривалість").upper())+20)
+        def fit(text,face,limit):
+            text=str(text).replace(chr(10)," ")
+            if face.measure(text)<=limit:return text
+            lo,hi=0,len(text)
+            while lo<hi:
+                mid=(lo+hi+1)//2
+                if face.measure(text[:mid]+"…")<=limit:lo=mid
+                else:hi=mid-1
+            return text[:lo]+"…"
+        if hasattr(self,"column_header"):
+            bar=self.column_header
+            bar.configure(bg=p["base"])
+            bar.delete("all")
+            if wide:bar.create_text(4,13,text="№",font=self.meta_font,fill=p["muted"],anchor="w")
+            for x,label in [(first,"Запис"),(duration_x,"Тривалість"),(state_x,"Стан")]+([(size_x,"Розмір")] if wide else []):
+                bar.create_text(x,13,text=tr(label).upper(),font=self.meta_font,fill=p["muted"],anchor="w")
+            bar.create_line(0,27,w,27,fill=p["border"])
+        start=self._index(self.canvasy(0))
+        end=min(len(self.keys),start+self.winfo_height()//h+3)
         for i in range(start,end):
             key=self.keys[i]
-            date,title,status,_,_,subtitle=self.rows[key]
-            y=i*h
-            chosen=key==self.current
-            bg=p["selected"] if chosen else p["base"]
-            self.create_rectangle(0,y,w,y+h, fill=bg, outline="")
-            self.create_line(0,y+h-1,w,y+h-1,fill=p["border"])
-            if chosen: self.create_rectangle(0,y,3,y+h, fill=p["focus"],outline="")
-            date=date[8:10]+"."+date[5:7] if len(date)>=10 else "—"
-            self.create_text(9,y+h/2,text=date,anchor="w",font=self.meta_font,fill=p["accent"] if chosen else p["muted"])
-            badge=self.meta_font.measure(status)+16
-            left=w-8-badge
-            rounded(self,left,y+21,w-8,y+46,5,bg,p["border"])
-            self.create_text(left+badge/2,y+33,text=status,font=self.meta_font,fill=p["ink"])
-            available=max(5,left-71)
-            if self.title_font.measure(title)>available:
-                low,high=0,len(title)
-                while low<high:
-                    mid=(low+high+1)//2
-                    if self.title_font.measure(title[:mid]+"…")<=available: low=mid
-                    else: high=mid-1
-                title=title[:low]+"…"
-            self.create_text(60,y+23,text=title,anchor="w",font=self.title_font,fill=p["ink"])
-            self.create_text(60,y+45,text=subtitle,anchor="w",font=self.meta_font,fill=p["muted"])
-            if chosen and self.focus_get()==self:
-                self.create_rectangle(2,y+1,w-2,y+h-2,outline=p["focus"],dash=(2,3))
-
+            date,title,status,path,parts,subtitle=self.rows[key]
+            y=self._top(i)
+            selected=key==self.expanded
+            bg=p["selected"] if selected else p["base"]
+            self.create_rectangle(0,y,w,y+h,fill=bg,outline="",tags="record")
+            self.create_line(0,y+h-1,w,y+h-1,fill=p["border"],tags="record")
+            def text(x,dy,t,f=None,color=None,anchor="w"):
+                self.create_text(x,y+dy,text=t,anchor=anchor,font=f or self.meta_font,fill=color or p["ink"],tags="record")
+            if wide:text(4,h/2,f"{i+1:02}",self.mono,color=p["muted"])
+            x=first-100
+            image,size=self._preview(path)
+            if image:self.create_image(x,y+8,image=image,anchor="nw",tags="record")
+            else:
+                self.create_rectangle(x,y+8,x+88,y+58,fill=p["control"],outline=p["border"],tags="record")
+                self.create_polygon(x+36,y+23,x+36,y+43,x+53,y+33,fill=p["accent"],tags="record")
+                for k in range(4):
+                    for xx in (x+4,x+79):
+                        self.create_rectangle(xx,y+13+k*11,xx+5,y+18+k*11,fill=p["border"],outline="",tags="record")
+            kind,_,length=subtitle.partition(" · ")
+            limit=duration_x-first-12
+            text(first,22,fit(title,self.title_font,limit),self.title_font)
+            text(first,44,fit("  ·  ".join(x for x in (date,kind) if x),self.meta_font,limit),color=p["muted"])
+            text(duration_x,h/2,length or "—",self.mono)
+            if wide:
+                shown=(("%.2f "%(size/1073741824)+tr("ГБ")) if size>=1073741824 else ("%.0f "%(size/1048576)+tr("МБ"))) if size else "—"
+                text(size_x,h/2,shown,color=p["muted"])
+            color=p["muted"]
+            if status in map(tr,("Завершено","Лише на диск","Уривок надіслано")):color=p["ok"]
+            elif status in map(tr,("Помилка","Непридатний","Недоступний","Потрібен доступ")):color=p["error"]
+            elif key==self.active[0]:
+                color=p["accent"]
+                status=tr("Працює")+(f" {self.active[1]}%" if self.active[1] is not None else "")
+            cx,cy=state_x+7,y+h//2
+            def stroke(*pts):
+                self.create_line(*pts,fill=color,width=1.5,tags="record")
+            if key==self.active[0]:
+                stroke(cx,cy-7,cx,cy+2)
+                stroke(cx-4,cy-1,cx,cy+3,cx+4,cy-1)
+                stroke(cx-6,cy+3,cx-6,cy+6,cx+6,cy+6,cx+6,cy+3)
+            else:
+                self.create_oval(cx-7,cy-7,cx+7,cy+7,outline=color,tags="record")
+                if color==p["ok"]:stroke(cx-4,cy,cx-1,cy+3,cx+4,cy-3)
+                elif color==p["error"]:
+                    stroke(cx,cy-4,cx,cy+1)
+                    stroke(cx,cy+3,cx,cy+4)
+                elif status==tr("Зупинено"):
+                    for dx in (-2,2):stroke(cx+dx,cy-3,cx+dx,cy+3)
+                else:stroke(cx,cy-4,cx,cy,cx+3,cy+1)
+            text(state_x+22,h/2,fit(status,self.meta_font,w-state_x-46),color=color)
+            m=-1 if selected else 1
+            self.create_line(w-20,y+33-2*m,w-15,y+33+3*m,w-10,y+33-2*m,width=2,fill=p["muted"],tags="record")
+            if key==self.current and self.focus_get()==self:
+                self.create_rectangle(1,y+1,w-2,y+h-2,outline=p["focus"],dash=(2,3),tags="record")

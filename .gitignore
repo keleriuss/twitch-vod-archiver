@@ -35,3 +35,8 @@ upload-staging.json*
 *.p12
 *.session-*
 *.session-journal
+/work/desktop/*.dll
+/work/desktop/*.exe
+/work/desktop/ArchiveWindow
+/work/desktop/LICENSE.txt
+/work/desktop/NOTICE.txt
