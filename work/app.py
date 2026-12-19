@@ -24,6 +24,7 @@ from tempfile import TemporaryDirectory
 from xml.sax.saxutils import escape
 
 
+import about
 import connection_help
 from ui_language import display_saved_message, tr, select_language
 from library_ui import ButtonSkin, Control, RecordList, Surface, button_height, duration_text, icon, rounded
@@ -33,8 +34,8 @@ if os.name == "nt":
     import windows_notifications
 
 
-VERSION = "1.0.0"
-BUILD = 67
+VERSION = "1.1.0"
+BUILD = 68
 
 
 def version_label():
@@ -1238,6 +1239,188 @@ class App:
         for event in ("<Button-1>", "<Return>", "<space>"):
             info.bind(event, details)
 
+    def _about_link(self, url):
+        def open_browser():
+            try:
+                if WINDOWS:
+                    if webbrowser.open(url):
+                        return
+                else:
+                    subprocess.run(["xdg-open", url], check=True, env=linux_host_environment())
+                    return
+            except (OSError, webbrowser.Error, subprocess.CalledProcessError):
+                pass
+            self.root.after(0, self._notice, tr("Про програму"),
+                            tr("Відкрийте адресу в браузері вручну.\n{0}").format(url))
+        threading.Thread(target=open_browser, daemon=True).start()
+
+    def _about_licenses(self):
+        for folder in (ROOT / "licenses", ROOT / "_internal" / "licenses"):
+            if folder.is_dir():
+                if WINDOWS:
+                    try:
+                        os.startfile(folder)
+                        return
+                    except OSError:
+                        continue
+                self._about_link(folder.as_uri())
+                return
+        doc = "BUILD.md" if self.language == "uk" else "BUILD.en.md"
+        self._about_link(about.REPO + "/blob/main/" + doc)
+
+    def _check_update(self):
+        if getattr(self, "_update_pending", False):
+            return
+        self._update_pending = True
+        self._update_result = None
+        self._render_update()
+        results = queue.Queue()
+
+        def fetch():
+            try:
+                results.put(about.check_update(VERSION))
+            except Exception:
+                # No network response or exception text belongs in the UI or the log.
+                results.put(False)
+
+        def poll():
+            try:
+                result = results.get_nowait()
+            except queue.Empty:
+                self.root.after(100, poll)
+                return
+            self._update_pending = False
+            self._update_result = result
+            self._render_update()
+
+        threading.Thread(target=fetch, daemon=True).start()
+        self.root.after(100, poll)
+
+    def _render_update(self):
+        result = getattr(self, "_update_result", None)
+        self.update_links.grid_forget()
+        self.update_button.grid_forget()
+        self.update_action = self.update_button
+        if getattr(self, "_update_pending", False):
+            text = tr("Перевіряємо оновлення на GitHub…")
+        elif result is False:
+            text = tr("Не вдалося перевірити оновлення. Спробуйте пізніше.")
+        elif isinstance(result, about.Release):
+            text = tr("Доступна версія {0}").format(result.version)
+            excerpt = about.summary(result.notes, self.language)
+            if excerpt:
+                text += " · " + excerpt
+            if result.download:
+                self.update_download.pack(side="left", padx=(0, 8), before=self.update_details)
+            else:
+                self.update_download.pack_forget()
+            self.update_action = self.update_links
+        elif hasattr(self, "_update_result"):
+            text = tr("Новіших стабільних версій немає.")
+        else:
+            text = tr("Зберігайте записи й уривки Twitch на диску та в Telegram.")
+        self.update_status.configure(text=text)
+        self._fit_update_header()
+
+    def _build_about(self, parent):
+        container = ttk.Frame(parent, style="Shell.TFrame")
+        self.about_panel = container
+
+        def wrap(panel, text):
+            label = ttk.Label(panel, text=text, style="Hint.TLabel", wraplength=300, justify="left")
+            label.bind("<Configure>", lambda e: label.configure(wraplength=max(120, e.width - 3)))
+            return label
+
+        def link(panel, name, url, **kwargs):
+            return self._action(panel, tr(name), lambda: self._about_link(url), **kwargs)
+
+        card, top = self._screen_card(container, None)
+        card.pack(fill="x")
+        header = ttk.Frame(top)
+        header.pack(fill="x")
+        self.about_logo = tk.Canvas(header, width=46, height=46, bd=0, highlightthickness=0)
+        self.about_logo.grid(row=0, column=0, padx=(0, 12))
+        identity = ttk.Frame(header)
+        identity.grid(row=0, column=1, sticky="w")
+        ttk.Label(identity, text="Twitch VOD Archiver", style="EntryTitle.TLabel").pack(anchor="w")
+        ttk.Label(identity, text=version_label(), style="Hint.TLabel").pack(anchor="w")
+        header.columnconfigure(1, weight=1)
+        self.update_button = self._action(header, tr("Перевірити оновлення"), self._check_update,
+                                          primary=True, mark="refresh")
+        self.update_action = self.update_button
+
+        def fit_header(event=None):
+            if header.winfo_width() < identity.winfo_reqwidth() + self.update_action.winfo_reqwidth() + 84:
+                self.update_action.grid(row=1, column=0, columnspan=3, sticky="w", pady=(9, 0))
+            else:
+                self.update_action.grid(row=0, column=2, columnspan=1, sticky="e", pady=0)
+        self._fit_update_header = fit_header
+        header.bind("<Configure>", fit_header)
+        self.update_status = wrap(top, "")
+        self.update_status.pack(fill="x", pady=(8, 0))
+        self.update_links = ttk.Frame(header)
+        self.update_download = self._action(self.update_links, tr("Завантажити"),
+                                            lambda: self._about_link(self._update_result.download))
+        self.update_details = self._action(self.update_links, tr("Опис змін ↗"),
+                                           lambda: self._about_link(self._update_result.url))
+        self.update_details.pack(side="left")
+        self._render_update()
+
+        row = ttk.Frame(container, style="Shell.TFrame")
+        row.pack(fill="x", pady=12)
+        left, feedback = self._screen_card(row, tr("Зворотний зв’язок"))
+        right, thanks = self._screen_card(row, tr("Подяка"))
+        wrap(feedback, tr("Звернення на GitHub публічні. Не додавайте ключі чи особисті дані.")).pack(fill="x")
+        wrap(thanks, tr("Підтримайте розробку через банку або натисніть Star на сторінці GitHub.")).pack(fill="x")
+        self.about_actions = {}
+
+        def actions(panel, items):
+            box = ttk.Frame(panel)
+            box.pack(side="bottom", fill="x", pady=(6, 0))
+            for key, title, mark, command in items:
+                button = self._action(box, tr(title), command, mark=mark)
+                button.pack(fill="x", pady=(6, 0))
+                self.about_actions[key] = button
+
+        def issue(kind):
+            return lambda: self._about_link(about.feedback_url(kind, self.language, VERSION, BUILD))
+
+        actions(feedback, [("bug", "Повідомити про помилку", "problem", issue("bug")),
+                           ("idea", "Запропонувати покращення", "idea", issue("idea"))])
+        actions(thanks, [("jar", "Підтримати через monobank", "heart", lambda: self._about_link(about.JAR)),
+                         ("star", "Поставити зірку на GitHub", "star", lambda: self._about_link(about.REPO))])
+
+        def arrange(event):
+            wide = event.width >= max(b.winfo_reqwidth() for b in self.about_actions.values()) * 2 + 88
+            row.columnconfigure(0, weight=1, uniform="about" if wide else "")
+            row.columnconfigure(1, weight=int(wide), uniform="about" if wide else "")
+            left.grid(row=0, column=0, sticky="nsew", padx=(0, 6 if wide else 0))
+            right.grid(row=0 if wide else 1, column=int(wide), sticky="nsew",
+                       padx=(6 if wide else 0, 0), pady=(0 if wide else 12, 0))
+        row.bind("<Configure>", arrange)
+        left.grid(row=0, column=0)
+        right.grid(row=0, column=1)
+        footer, links = self._screen_card(container, None)
+        footer.pack(fill="x")
+        self.about_links = [
+            link(links, "Посібник ↗", about.guide_url(self.language)),
+            link(links, "GitHub ↗", about.REPO),
+            link(links, "Ліцензія GPL-3.0 ↗", about.REPO + "/blob/main/LICENSE"),
+            self._action(links, tr("Сторонні компоненти"), self._about_licenses),
+        ]
+        author = ttk.Label(links, text="© 2026 keleriuss", style="Hint.TLabel")
+        def fit_links(event):
+            wide = event.width >= sum(b.winfo_reqwidth()+6 for b in self.about_links)+author.winfo_reqwidth()+8
+            for i, button in enumerate(self.about_links):
+                r, c = divmod(i, 4 if wide else 2)
+                button.grid(row=r, column=c, padx=(0, 6), pady=(5 if r else 0), sticky="ew")
+            author.grid(row=0 if wide else 2, column=4 if wide else 0, columnspan=1 if wide else 2,
+                        sticky="e" if wide else "w", pady=(0 if wide else 8, 0))
+        links.columnconfigure(4, weight=1)
+        links.bind("<Configure>", fit_links)
+        author.grid(row=0, column=4)
+        return container, top
+
     def _build_settings(self, page):
         self._screen_header(page, tr('Програма / Параметри'), tr('Налаштування'))
         self.field_tip = ttk.Label(self.outer, wraplength=350, style="Help.TLabel",
@@ -1256,10 +1439,14 @@ class App:
                 buttons[group].selected = group == name
                 buttons[group].paint()
             groups[name][0].pack(fill="x")
+            host.master.yview_moveto(0)
         for name, eyebrow in ((tr('Збереження'), tr('АРХІВ')), ("Twitch", tr('ПІДКЛЮЧЕННЯ')), ("Telegram", tr('ПІДКЛЮЧЕННЯ')),
                               (tr('Обробка відео'), tr('ФАЙЛИ')), (tr('Оформлення'), tr('ПРОГРАМА')),
-                              (tr('Мова'), tr('ПРОГРАМА'))):
-            groups[name] = self._screen_card(area, name, eyebrow, setup=name in connection_help.SITES)
+                              (tr('Мова'), tr('ПРОГРАМА')), (tr('Про програму'), None)):
+            if name == tr('Про програму'):
+                groups[name] = self._build_about(area)
+            else:
+                groups[name] = self._screen_card(area, name, eyebrow, setup=name in connection_help.SITES)
             b = Control(sidebar, name, lambda n=name: select(n), UI_FONT, kind="filter")
             b.pack(anchor="w", fill="x", pady=(0, 5))
             buttons[name] = b
@@ -1273,8 +1460,6 @@ class App:
             button.selected = code == self.language
             button.pack(anchor="w", pady=3)
             self.language_controls[code] = button
-        ttk.Label(groups[tr("Мова")][1], text=version_label(), style="Hint.TLabel").pack(
-            anchor="w", pady=(12, 0))
 
         def field(panel, key, picker=None, choices=None):
             label = ttk.Frame(panel)
@@ -1760,6 +1945,10 @@ class App:
         for x, y in ((31, 4), (23, 12), (15, 20)):
             rounded(self.empty_mark, x, y, x+55, y+43, 8, p["selected"], p["accent"])
         icon(self.empty_mark, "film", 29, 28, 27, p["accent"])
+        self.about_logo.configure(bg=p["surface"])
+        self.about_logo.delete("all")
+        rounded(self.about_logo, 0, 0, 45, 45, 11, p["selected"])
+        icon(self.about_logo, "brand", 10, 10, 25, p["accent"])
         self._draw_duration()
         for c in self.form_canvases:
             c.configure(bg=p["base"])

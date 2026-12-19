@@ -1428,7 +1428,7 @@ class ArchiverChecks(unittest.TestCase):
             command = install_linux.install(Path(__file__).resolve().parent, home)
             self.assertEqual((target / "state.json").read_text(encoding="utf-8"), "existing data")
             self.assertEqual({path.name for path in target.iterdir()}, {
-                "state.json", "app.py", "archiver_core.py", "vod_stream.py", "library_ui.py",
+                "state.json", "app.py", "about.py", "archiver_core.py", "vod_stream.py", "library_ui.py",
                 "ui_language.py", "connection_help.py", "private_settings.py", "windows_notifications.py",
             })
             create_environment.assert_called_once_with(target / ".venv")

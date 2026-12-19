@@ -1,0 +1,105 @@
+"""Public links, prefilled feedback and opt-in release checks."""
+
+from __future__ import annotations
+
+import platform
+import re
+import sys
+from dataclasses import dataclass
+from urllib.parse import urlencode
+
+import requests
+
+
+REPO = "https://github.com/keleriuss/twitch-vod-archiver"
+LATEST = "https://api.github.com/repos/keleriuss/twitch-vod-archiver/releases/latest"
+JAR = "https://send.monobank.ua/jar/AeGTwjxReX"
+
+
+def guide_url(language):
+    return REPO + "/blob/main/work/" + ("README.md" if language == "uk" else "GUIDE.en.md")
+
+
+def feedback_url(kind, language, version, build):
+    """The browser shows a draft. No config, logs, paths or device name."""
+    ukrainian = language == "uk"
+    if kind == "bug":
+        title = "[Помилка] " if ukrainian else "[Bug] "
+        fields = (("Що сталося?", "Як відтворити?", "Очікуваний результат", "Знімок екрана (за бажанням)")
+                  if ukrainian else ("What happened?", "Steps to reproduce", "Expected result", "Screenshot (optional)"))
+    elif kind == "idea":
+        title = "[Пропозиція] " if ukrainian else "[Feature] "
+        fields = (("Що пропонуєте?", "Яку проблему це вирішить?", "Як це має працювати?")
+                  if ukrainian else ("What would you like to add?", "What problem would it solve?", "How should it work?"))
+    else:
+        raise ValueError(kind)
+    warning = ("Звернення публічне. Приберіть ключі, дані входу й особисту інформацію зі знімків екрана."
+               if ukrainian else "This issue is public. Remove keys, login details and personal information from screenshots.")
+    system = f"{platform.system()} {platform.release()}" if sys.platform == "win32" else "Linux"
+    info = (f"Версія {version} (збірка {build}) · {system}" if ukrainian
+            else f"Version {version} (build {build}) · {system}")
+    body = f"<!-- {warning} -->\n{info}\n\n" + "\n\n\n".join("### " + field for field in fields)
+    return REPO + "/issues/new?" + urlencode({"title": title, "body": body + "\n\n"})
+
+
+@dataclass(frozen=True)
+class Release:
+    version: str
+    notes: str
+    download: str | None
+
+    @property
+    def url(self):
+        return f"{REPO}/releases/tag/v{self.version}"
+
+
+def _version(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}", value):
+        raise ValueError("Invalid release version")
+    return tuple(map(int, value.split(".")))
+
+
+def parse_release(data, current):
+    if not isinstance(data, dict) or data.get("draft") is not False or data.get("prerelease") is not False:
+        raise ValueError("Not a stable release")
+    tag = data.get("tag_name")
+    if not isinstance(tag, str) or not tag.startswith("v"):
+        raise ValueError("Invalid release tag")
+    version = tag[1:]
+    if _version(version) <= _version(current):
+        return None
+    suffix = "Windows-x64.zip" if sys.platform == "win32" else "Linux-x86_64.tar.gz"
+    filename = f"TwitchVODArchiver-{tag}-{suffix}"
+    download = f"{REPO}/releases/download/{tag}/{filename}"
+    # Only offer our exact platform archive on the expected repository.
+    assets = data.get("assets")
+    if (platform.machine().lower() not in ("amd64", "x86_64") or sys.platform not in ("win32", "linux")
+            or not isinstance(assets, list) or not any(
+                isinstance(item, dict) and item.get("name") == filename
+                and item.get("browser_download_url") == download and item.get("state") == "uploaded"
+                for item in assets)):
+        download = None
+    body = data.get("body")
+    return Release(version, body[:100000] if isinstance(body, str) else "", download)
+
+
+def summary(notes, language):
+    """Extract an excerpt in the UI language as plain text, never as executable links."""
+    sections = re.split(r"(?im)^##\s+(Українська|English)[ \t]*\r?$", notes)
+    if len(sections) > 1:
+        localized = dict(zip(sections[1::2], sections[2::2]))
+        notes = localized.get("Українська" if language == "uk" else "English", "")
+    notes = re.sub(r"(?s)\x60\x60\x60.*?\x60\x60\x60", "", notes)
+    notes = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", notes)
+    lines = [line.strip(" -*•\t\r") for line in notes.splitlines()
+             if not line.lstrip().startswith(("#", "|", "<"))]
+    text = " ".join(line for line in lines if line).replace("**", "").replace("\x60", "")
+    return text if len(text) <= 136 else text[:133].rsplit(" ", 1)[0] + "…"
+
+
+def check_update(current):
+    response = requests.get(LATEST, headers={"Accept": "application/vnd.github+json"},
+                            timeout=(4, 8), allow_redirects=False)
+    if response.status_code != 200:
+        raise ValueError("Release check unavailable")
+    return parse_release(response.json(), current)

@@ -1,4 +1,4 @@
-# Twitch VOD Archiver · v1.0.0
+# Twitch VOD Archiver · v1.1.0
 
 [Українська](#українська) · [English](#english)
 
@@ -8,17 +8,28 @@
 
 **[Посібник користувача](work/README.md)** · [Як зібрати з коду](BUILD.md) · [Ліцензія](LICENSE)
 
+### Що нового у v1.1.0
+
+У **Налаштування → Про програму** тепер можна перевірити оновлення, повідомити про помилку й підтримати проєкт.
+
+- **Версія та оновлення.** Тут видно повну версію й номер збірки. Кнопка перевірки вручну запитує останній стабільний випуск GitHub. Якщо є новіша версія, програма показує номер, короткий опис за наявності й посилання на випуск. Кнопка завантаження відкриває відповідний архів у браузері. Встановлення залишається ручним.
+- **Зворотний зв’язок.** Окремі форми для помилок і пропозицій відкриваються на GitHub мовою інтерфейсу. Програма підставляє версію, номер збірки й ОС. Ви перевіряєте текст і публікуєте його самостійно. Звернення публічні. Журнали та налаштування автоматично не додаються.
+- **Подяка.** Можна добровільно підтримати проєкт через [банку monobank](https://send.monobank.ua/jar/AeGTwjxReX) або відкрити [репозиторій](https://github.com/keleriuss/twitch-vod-archiver) і натиснути **Star**.
+- **Довідка.** На цій самій сторінці є посібник вибраною мовою, посилання на GitHub, ліцензія й інформація про сторонні компоненти.
+
+Якщо у вас v1.0.0, завантажте архів нижче вручну. Перевірка оновлень у самій програмі доступна з v1.1.0.
+
 ### Завантаження
 
 | Пакунок | Як запустити |
 | --- | --- |
-| [Windows x64 · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.0.0/TwitchVODArchiver-v1.0.0-Windows-x64.zip) | Розпакуйте всю папку й запустіть `TwitchVODArchiver.exe`. |
-| [Linux x86-64 · TAR.GZ](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.0.0/TwitchVODArchiver-v1.0.0-Linux-x86_64.tar.gz) | Потрібні glibc 2.36+ та X11 або XWayland. Виконайте команди нижче без `sudo`. |
-| [Вихідний код · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.0.0/TwitchVODArchiver-v1.0.0-source.zip) | Код для обох систем, тести й сценарії збірки. |
-| [Контрольні суми SHA-256](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.0.0/SHA256SUMS.txt) | Для перевірки трьох архівів вище. |
+| [Windows x64 · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.1.0/TwitchVODArchiver-v1.1.0-Windows-x64.zip) | Розпакуйте всю папку й запустіть `TwitchVODArchiver.exe`. |
+| [Linux x86-64 · TAR.GZ](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.1.0/TwitchVODArchiver-v1.1.0-Linux-x86_64.tar.gz) | Потрібні glibc 2.36+ та X11 або XWayland. Виконайте команди нижче без `sudo`. |
+| [Вихідний код · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.1.0/TwitchVODArchiver-v1.1.0-source.zip) | Код для обох систем, тести й сценарії збірки. |
+| [Контрольні суми SHA-256](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.1.0/SHA256SUMS.txt) | Для перевірки трьох архівів вище. |
 
 ```bash
-tar -xzf TwitchVODArchiver-v1.0.0-Linux-x86_64.tar.gz
+tar -xzf TwitchVODArchiver-v1.1.0-Linux-x86_64.tar.gz
 ./TwitchVODArchiver/TwitchVODArchiver
 ```
 
@@ -67,7 +78,7 @@ tar -xzf TwitchVODArchiver-v1.0.0-Linux-x86_64.tar.gz
 
 ### Перевірка та ліцензія
 
-На Windows пройшли 130 тестів. На Debian 12 пройшли 123, ще 7 стосуються Windows. Перевірено запуск обох пакунків. Тести Telegram виконано з імітацією сервісу. Відтворення нового MP4 у реальному каналі ще не перевірено.
+На Windows пройшли 139 тестів. На Debian 12 пройшли 132, ще 7 стосуються Windows. Перевірено запуск обох пакунків. Тести Telegram виконано з імітацією сервісу. Відтворення нового MP4 у реальному каналі ще не перевірено.
 
 Код архіватора поширюється за GNU GPL версії 3 (`GPL-3.0-only`), без гарантій у межах, дозволених законом. Сторонні компоненти мають власні ліцензії. Вихідні матеріали FFmpeg 8.1.4 та x264 і сценарії збірки є в `licenses/FFmpeg` для Windows та в `licenses` для Linux.
 
@@ -77,17 +88,28 @@ Save entire Twitch recordings or clips to disk, Telegram or both. For a local vi
 
 **[User guide](work/GUIDE.en.md)** · [Build from source](BUILD.en.md) · [License](LICENSE)
 
+### What’s new in v1.1.0
+
+Open **Settings → About** to check for updates, report a bug or support the project.
+
+- **Version and updates.** About shows the full version and build number. Checking for updates manually requests the latest stable GitHub release. If a newer version is available, the app shows its number, a short summary when available and a release link. The download button opens the matching archive in your browser. Installation remains manual.
+- **Feedback.** Separate GitHub forms for bugs and suggestions open in your interface language. The app fills in the version, build number and operating system. You review and submit the text yourself. Issues are public. Logs and settings are never attached automatically.
+- **Support the project.** Optionally contribute via the [monobank jar](https://send.monobank.ua/jar/AeGTwjxReX) or open the [repository](https://github.com/keleriuss/twitch-vod-archiver) and click **Star**.
+- **Help.** The same page provides the guide in your language, GitHub links, the license and third-party information.
+
+If you use v1.0.0, download the archive below manually. In-app update checks are available starting with v1.1.0.
+
 ### Downloads
 
 | Package | How to start |
 | --- | --- |
-| [Windows x64 · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.0.0/TwitchVODArchiver-v1.0.0-Windows-x64.zip) | Extract the entire folder and run `TwitchVODArchiver.exe`. |
-| [Linux x86-64 · TAR.GZ](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.0.0/TwitchVODArchiver-v1.0.0-Linux-x86_64.tar.gz) | Requires glibc 2.36+ and X11 or XWayland. Run the commands below without `sudo`. |
-| [Source code · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.0.0/TwitchVODArchiver-v1.0.0-source.zip) | Source, tests and build scripts for both platforms. |
-| [SHA-256 checksums](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.0.0/SHA256SUMS.txt) | Verify the three archives above. |
+| [Windows x64 · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.1.0/TwitchVODArchiver-v1.1.0-Windows-x64.zip) | Extract the entire folder and run `TwitchVODArchiver.exe`. |
+| [Linux x86-64 · TAR.GZ](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.1.0/TwitchVODArchiver-v1.1.0-Linux-x86_64.tar.gz) | Requires glibc 2.36+ and X11 or XWayland. Run the commands below without `sudo`. |
+| [Source code · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.1.0/TwitchVODArchiver-v1.1.0-source.zip) | Source, tests and build scripts for both platforms. |
+| [SHA-256 checksums](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.1.0/SHA256SUMS.txt) | Verify the three archives above. |
 
 ```bash
-tar -xzf TwitchVODArchiver-v1.0.0-Linux-x86_64.tar.gz
+tar -xzf TwitchVODArchiver-v1.1.0-Linux-x86_64.tar.gz
 ./TwitchVODArchiver/TwitchVODArchiver
 ```
 
@@ -136,6 +158,6 @@ Finish processing or pause the queue, close the app and back up its folder. Keep
 
 ### Verification and license
 
-All 130 tests passed on Windows. On Debian 12, 123 passed and 7 Windows-specific tests were skipped. Both packages were launched. Telegram tests used a simulated service. Playback of the repackaged MP4 in a live channel has not been verified.
+All 139 tests passed on Windows. On Debian 12, 132 passed and 7 Windows-specific tests were skipped. Both packages were launched. Telegram tests used a simulated service. Playback of the repackaged MP4 in a live channel has not been verified.
 
 The archiver is licensed under GNU GPL version 3 only (`GPL-3.0-only`), without warranty to the extent permitted by law. Third-party components retain their own licenses. The FFmpeg 8.1.4 and x264 sources and build scripts are under `licenses/FFmpeg` on Windows and `licenses` on Linux.

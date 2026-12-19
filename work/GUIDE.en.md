@@ -1,6 +1,6 @@
-# Twitch VOD Archiver v1.0.0 · User guide
+# Twitch VOD Archiver v1.1.0 · User guide
 
-[Українська](README.md) · [Download v1.0.0](https://github.com/keleriuss/twitch-vod-archiver/releases/tag/v1.0.0)
+[Українська](README.md) · [Download v1.1.0](https://github.com/keleriuss/twitch-vod-archiver/releases/tag/v1.1.0)
 
 ## 1. Save your first recording without posting it
 
@@ -11,18 +11,25 @@
 
 ## 2. Startup and language
 
-**Windows x64.** Extract all of `TwitchVODArchiver-v1.0.0-Windows-x64.zip` and run `TwitchVODArchiver.exe`. Drag the window by the title or an empty area of the top bar. The window controls are on the same bar.
+**Windows x64.** Extract all of `TwitchVODArchiver-v1.1.0-Windows-x64.zip` and run `TwitchVODArchiver.exe`. Drag the window by the title or an empty area of the top bar. The window controls are on the same bar.
 
 **Linux x86-64.** You need glibc 2.36 or later and X11 or XWayland. From your downloads directory, run the following commands without `sudo`. To open saved files, install `xdg-open` and set a default video player.
 
 ```bash
-tar -xzf TwitchVODArchiver-v1.0.0-Linux-x86_64.tar.gz
+tar -xzf TwitchVODArchiver-v1.1.0-Linux-x86_64.tar.gz
 ./TwitchVODArchiver/TwitchVODArchiver
 ```
 
 On first launch, a Ukrainian or Russian Windows language setting selects Ukrainian. Other languages select English. Change the selection in **Settings → Language**. Under **Appearance**, select a light or dark theme. Windows also offers a system theme option.
 
-The public version appears below the application name. **Settings → Language** shows the full identifier. For this release it reads **Version 1.0.0 (build 67)**.
+The public version appears below the application name. **Settings → About** shows **Version 1.1.0 (build 68)**.
+
+### About
+
+- **Check for updates** requests the latest stable version from GitHub only when you click it. If a newer release exists, you will see its version, a short summary when available and a link to the release. If a matching package exists for your platform, **Download** opens it in your browser. The app never installs updates automatically. Read section 10 before replacing files.
+- **Feedback** opens a draft bug report or suggestion on GitHub. The app fills in the version, build and operating system. Sign in to GitHub to submit. Issues are public. Review your text and screenshots before submitting. Leave out keys, cookies, passwords and session files. The app does not attach logs or settings.
+- **Support the project** opens the [monobank jar](https://send.monobank.ua/jar/AeGTwjxReX) or the [repository](https://github.com/keleriuss/twitch-vod-archiver). To star the project, sign in to GitHub and click **Star**. Both actions are optional.
+- Find links to the user guide in your language, GitHub, the license and third-party information at the bottom.
 
 ## 3. Disk storage and temporary files
 
@@ -108,6 +115,8 @@ Telegram error notifications default to on for new configurations. They cover th
 
 ## 10. Backup and updates
 
+Version 1.0.0 has no update button. Download v1.1.0 from the release page. From version 1.1.0 onward, use **Settings → About → Check for updates**. If the check is unavailable, verify your connection or open the [release list](https://github.com/keleriuss/twitch-vod-archiver/releases).
+
 1. Wait for processing to finish or click **Stop** and wait for the pause to be confirmed. Close the app. Make sure the background process has exited. Back up the entire folder and any external video directories.
 2. Update the executable, the `bin`, `_internal` and `licenses` folders and the documentation. On Linux, also update `fonts`. Preserve the private data listed below. Do not run two copies with the same jobs.
 3. If the path changed, disable and re-enable the schedule. Saved paths to originals are absolute. Check them before removing an old folder. For the legacy script, use **Settings → Storage → Import from an old folder**.
@@ -131,7 +140,7 @@ sudo apt install python3 python3-tk python3-venv ffmpeg xdg-utils
 
 On Fedora, use `sudo dnf install python3 python3-tkinter ffmpeg-free xdg-utils`. Check for libx264 support for local clips. On Arch, use `sudo pacman -Syu python python-virtualenv sqlite tk ffmpeg xdg-utils`.
 
-Extract `TwitchVODArchiver-v1.0.0-source.zip`. Run the command below from the extracted project root without `sudo`. The installer creates a virtual environment and an application menu entry. You can also use the launch command it prints.
+Extract `TwitchVODArchiver-v1.1.0-source.zip`. Run the command below from the extracted project root without `sudo`. The installer creates a virtual environment and an application menu entry. You can also use the launch command it prints.
 
 ```bash
 python3 work/install_linux.py
@@ -141,6 +150,6 @@ The default application and data directory is `${XDG_DATA_HOME:-$HOME/.local/sha
 
 ## 12. License and sources
 
-Twitch VOD Archiver is licensed under GNU GPL version 3 only (`GPL-3.0-only`), without warranty to the extent permitted by law. See LICENSE for the full terms. The [v1.0.0 release page](https://github.com/keleriuss/twitch-vod-archiver/releases/tag/v1.0.0) includes `TwitchVODArchiver-v1.0.0-source.zip` with the application source and build instructions alongside the binaries.
+Twitch VOD Archiver is licensed under GNU GPL version 3 only (`GPL-3.0-only`), without warranty to the extent permitted by law. See LICENSE for the full terms. Find the source code and build instructions for v1.1.0 on the [releases page](https://github.com/keleriuss/twitch-vod-archiver/releases/tag/v1.1.0).
 
 Third-party components retain their own licenses. Find the FFmpeg 8.1.4 and x264 source archives, license notices and build script in `licenses/FFmpeg` on Windows and `licenses` on Linux.
