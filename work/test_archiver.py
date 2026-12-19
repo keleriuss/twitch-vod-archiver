@@ -1486,11 +1486,15 @@ class ArchiverChecks(unittest.TestCase):
             command = install_linux.install(Path(__file__).resolve().parent, home)
             self.assertEqual((target / "state.json").read_text(encoding="utf-8"), "existing data")
             self.assertEqual({path.name for path in target.iterdir()}, {
-                "state.json", "app.py", "tk_ui.py", "recording.py", "about.py", "updater.py", "archiver_core.py", "vod_stream.py", "library_ui.py", "studio_ui.py", "transport_ui.py",
+                "state.json", "app.py", "tk_ui.py", "recording.py", "desktop_bridge.py", "windows_ui.py", "about.py", "updater.py", "archiver_core.py", "vod_stream.py", "library_ui.py", "studio_ui.py", "transport_ui.py",
                 "ui_language.py", "connection_help.py", "private_settings.py", "windows_notifications.py",
             })
             create_environment.assert_called_once_with(target / ".venv")
-            self.assertEqual(run.call_args.args[0][:4], [command[0], "-m", "pip", "install"])
+            self.assertEqual(run.call_count, 2)
+            self.assertEqual(run.call_args_list[0].args[0][:4], [command[0], "-m", "pip", "install"])
+            self.assertEqual(run.call_args.args[0], [
+                "bash", str(Path(__file__).resolve().with_name("build_linux_window.sh")), str(target / "desktop")])
+            self.assertTrue(run.call_args.kwargs["check"])
             launcher = (home / "applications" / "twitch-vod-archiver.desktop").read_text(encoding="utf-8")
             self.assertIn('Exec="', launcher)
             self.assertIn("my 50%% data", launcher)

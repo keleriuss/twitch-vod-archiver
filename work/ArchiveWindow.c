@@ -178,7 +178,7 @@ int main(int argc, char **argv) {
     gtk_window_set_default_size(GTK_WINDOW(window),1080,680);
     gtk_widget_set_size_request(window,720,540);
     gtk_window_set_decorated(GTK_WINDOW(window),FALSE);
-    gtk_window_set_icon_from_file(GTK_WINDOW(window),"archiver.ico",NULL);
+    gtk_window_set_icon_from_file(GTK_WINDOW(window),"archiver.png",NULL);
     gtk_widget_set_opacity(window,0);
     g_signal_connect(window,"delete-event",G_CALLBACK(close_request),NULL);
     g_signal_connect(window,"destroy",G_CALLBACK(quit),NULL);

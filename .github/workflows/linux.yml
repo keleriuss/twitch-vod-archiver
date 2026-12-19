@@ -55,6 +55,7 @@ jobs:
                 if xwininfo -root -tree | grep "Twitch VOD Archiver · " && test -s .update-check; then
                   sleep 2
                   kill -0 "$pid"
+                  test -n "$(find /proc -maxdepth 2 -name exe -lname "*/_internal/desktop/ArchiveWindow" -print -quit 2>/dev/null)"
                   exit 0
                 fi
               done

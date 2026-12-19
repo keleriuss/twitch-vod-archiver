@@ -1,8 +1,8 @@
-# Збірка v1.1.0 з вихідного коду
+# Збірка v1.2.0 з вихідного коду
 
 [English](BUILD.en.md) · [Посібник](work/README.md)
 
-Для тестів Windows додайте до PATH папку `bin` із розпакованої Windows-версії v1.1.0. Для тестів Linux підходять системні FFmpeg та FFprobe.
+Для тестів Windows додайте до PATH папку `bin` із розпакованої Windows-версії v1.2.0. Для тестів Linux підходять системні FFmpeg та FFprobe.
 
 Виконуйте команди з кореня розпакованого архіву в новій папці без налаштувань, ключів і сесій. Для запуску потрібні FFmpeg та FFprobe.
 
@@ -10,16 +10,17 @@
 
 ## Windows x64
 
-Збірку підготовлено на CPython 3.14.11 x64 з Tk та OpenSSL 3.5.10. Файл вимог містить версії пакетів із середовища збірки. У PowerShell виконайте
+Збірка Windows використовує CPython 3.14.11 x64, OpenSSL 3.5.10 і WebView2. Для тестів потрібні Tk та Pillow, у готовий Windows-пакет вони не входять. Встановіть Microsoft Edge WebView2 Runtime. Сценарій PowerShell завантажує SDK Microsoft.Web.WebView2 1.0.4402.50 з NuGet, звіряє SHA-256 і компілює вікно за допомогою .NET Framework 4.x.
 
 ```powershell
 py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r work\requirements-windows.txt
+.\work\build_windows_window.ps1
 .\.venv\Scripts\python.exe -m unittest discover -s work -p 'test_*.py'
 .\.venv\Scripts\python.exe -m PyInstaller --workpath build --distpath dist work\TwitchVODArchiver.spec
 ```
 
-Відкрийте `dist\TwitchVODArchiver`. Залиште папку `_internal` поруч із програмою. Скопіюйте папку `bin` із Windows-пакунка v1.1.0 або зберіть медіаінструменти за інструкцією нижче. Під час поширення додайте LICENSE, посібник, ліцензії залежностей, відповідний вихідний код і сценарії збірки. Зберігайте робочі налаштування та сесію окремо.
+Відкрийте `dist\TwitchVODArchiver`. Залиште папку `_internal` поруч із програмою. Скопіюйте папку `bin` із Windows-пакунка v1.2.0 або зберіть медіаінструменти за інструкцією нижче. Під час поширення додайте LICENSE, посібник, ліцензії залежностей, відповідний вихідний код і сценарії збірки. Зберігайте робочі налаштування та сесію окремо.
 
 ### FFmpeg і FFprobe для Windows
 
@@ -34,10 +35,12 @@ bash work/build_ffmpeg_windows.sh /path/to/TwitchVODArchiver/licenses/FFmpeg win
 
 ## Linux x86-64
 
+Сценарій компілює вікно GTK 3 з WebKitGTK 4.1. Для нового інтерфейсу потрібна системна бібліотека libwebkit2gtk-4.1-0. Якщо вона відсутня, запускається запасний інтерфейс Tk.
+
 Скрипт переносної збірки розрахований на Debian 12 з glibc 2.36. Він створює окреме середовище Python, збирає FFmpeg із libx264 та додає їхні вихідні архіви до пакунка. Для збірки потрібне мережеве підключення.
 
 ```bash
-sudo apt-get install python3-venv python3-tk libpython3.11 gcc make libc6-dev nasm pkg-config binutils fonts-dejavu-core curl ca-certificates xz-utils
+sudo apt-get install python3-venv python3-tk libpython3.11 gcc make libc6-dev nasm pkg-config binutils fonts-dejavu-core libwebkit2gtk-4.1-dev dbus-x11 curl ca-certificates xz-utils
 bash work/build_linux.sh dist-linux
 ```
 

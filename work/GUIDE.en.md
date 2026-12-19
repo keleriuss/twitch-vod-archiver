@@ -8,14 +8,14 @@ Windows requires Microsoft Edge WebView2 Runtime. The app uses native Windows fi
 
 1. Extract the application to a writable folder. Keep `bin` and `_internal` next to the executable. Both prebuilt packages include FFmpeg and FFprobe.
 2. Open **Settings → Storage**. Enable **Keep the original on disk** and disable **Send to Telegram**. Choose an archive folder outside the downloads folder. You do not need Telegram credentials for this test.
-3. On Windows, select **Library → Add recording → Twitch link**. On Linux, use **New download** in the library. Paste the URL of a public recording longer than one minute, choose **Clip** and enter `00:00:00` to `00:01:00`. Select **Add to queue** on Windows or **Download** on Linux.
+3. Select **Library → Add recording → Twitch link**. Paste the URL of a public recording longer than one minute, choose **Clip**, enter `00:00:00` to `00:01:00` and select **Add to queue**.
 4. Follow progress at the bottom of the window. Select the completed item in the library and click **Open original**. Twitch clips may start or end slightly outside the requested range because the app downloads whole stream segments.
 
 ## 2. Startup and language
 
 **Windows x64.** Extract all of `TwitchVODArchiver-v1.2.0-Windows-x64.zip` and run `TwitchVODArchiver.exe`. Drag the window by the title or an empty area of the top bar. The window controls are on the same bar.
 
-**Linux x86-64.** You need glibc 2.36 or later and X11 or XWayland. From your downloads directory, run the following commands without `sudo`. To open saved files, install `xdg-open` and set a default video player.
+**Linux x86-64.** You need glibc 2.36 or later and X11 or XWayland. For the new desktop interface, install WebKitGTK 4.1 (2.40 or later). On Debian 12, run `sudo apt install libwebkit2gtk-4.1-0`. From your downloads directory, run the following commands without `sudo`. To open saved files, install `xdg-open` and set a default video player.
 
 ```bash
 tar -xzf TwitchVODArchiver-v1.2.0-Linux-x86_64.tar.gz
@@ -63,15 +63,15 @@ Settings are saved when you start an archive job, sign in successfully with a ch
 
 ## 5. Full recordings and clips
 
-**Windows.** Select **Add recording** in the library. The form opens in the center of the app window. Choose the source and recording range. Select **Add to queue** to create a job. **Cancel** or Esc closes the form without adding it.
+**Windows and Linux.** Select **Add recording** in the library. The form opens in the center of the app window. Choose the source and recording range. Select **Add to queue** to create a job. **Cancel** or Esc closes the form without adding it.
 
-For both sources on Windows, the start and end of a clip have separate hours, minutes and seconds fields. You can paste a time such as `01:23:45` into any field of the corresponding group. Blank units count as zero. Leave all three end fields empty to continue to the end of the recording.
+For both sources, the start and end of a clip have separate hours, minutes and seconds fields. You can paste a time such as `01:23:45` into any field of the corresponding group. Blank units count as zero. Leave all three end fields empty to continue to the end of the recording.
 
 **Twitch link.** Paste the VOD URL. The default quality and destination appear below **Full recording** and **Clip**. Select **Change options** to choose the quality and destination (disk, Telegram or both) for this recording, attempt audio recovery or follow a live VOD until the stream ends. The next recording uses your saved defaults again. Leave the end time blank for an open-ended clip. Following a live VOD manually does not require personal Twitch keys.
 
 **Local file.** Select **Choose file** and check the filename and Telegram channel. For a **Clip**, enter at least one limit. A blank start or end means the beginning or end of the file. The clip is created separately and the original stays on disk. A Twitch link is only needed to associate the file with a specific VOD.
 
-**Linux.** The library retains **New download** with quality and destination controls and a separate **Local file** action. Expand the clip options in the local file dialog.
+**Linux without WebKitGTK.** If the library is unavailable, the app opens the classic interface automatically. The library retains **New download** with quality and destination controls and a separate **Local file** action. Expand the clip options in the local file dialog.
 
 **Skip the full VOD after sending.** Use this when a clip or local file should replace the automatic download of that recording. For a local file, supply the exact VOD link. While a linked clip is pending, the automatic full download is deferred. Once Telegram confirms delivery, scheduled checks skip it. Add the full recording manually if you need it later.
 
@@ -155,10 +155,10 @@ Do not publish the working folder, credentials, session or cookies. For testing,
 This is optional. You need Python 3.10 or later, Tk, FFmpeg, FFprobe and `xdg-open`. On Debian or Ubuntu, install the prerequisites with this command.
 
 ```bash
-sudo apt install python3 python3-tk python3-venv ffmpeg xdg-utils
+sudo apt install python3 python3-tk python3-venv ffmpeg xdg-utils gcc pkg-config libwebkit2gtk-4.1-dev
 ```
 
-On Fedora, use `sudo dnf install python3 python3-tkinter ffmpeg-free xdg-utils`. Check for libx264 support for local clips. On Arch, use `sudo pacman -Syu python python-virtualenv sqlite tk ffmpeg xdg-utils`.
+On Fedora, use `sudo dnf install python3 python3-tkinter ffmpeg-free xdg-utils gcc pkgconf-pkg-config webkit2gtk4.1-devel`. Check for libx264 support for local clips. On Arch, use `sudo pacman -Syu python python-virtualenv sqlite tk ffmpeg xdg-utils gcc pkgconf webkit2gtk-4.1`.
 
 Extract `TwitchVODArchiver-v1.2.0-source.zip`. Run the command below from the extracted project root without `sudo`. The installer creates a virtual environment and an application menu entry. You can also use the launch command it prints.
 

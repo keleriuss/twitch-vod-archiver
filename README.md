@@ -1,4 +1,4 @@
-# Twitch VOD Archiver · v1.1.0
+# Twitch VOD Archiver · v1.2.0
 
 [Українська](#українська) · [English](#english)
 
@@ -8,28 +8,28 @@
 
 **[Посібник користувача](work/README.md)** · [Як зібрати з коду](BUILD.md) · [Ліцензія](LICENSE)
 
-### Що нового у v1.1.0
+### Що нового у v1.2.0
 
-У **Налаштування → Про програму** тепер можна перевірити оновлення, повідомити про помилку й підтримати проєкт.
+- **Спільний інтерфейс для Windows і Linux.** Програма відкриває розклад. У бібліотеці є пошук, фільтри, сортування та деталі запису. Черга й поточний етап обробки завжди під рукою.
+- **Додавання запису.** В одному вікні можна вставити посилання Twitch або вибрати файл із диска. Для уривка вкажіть години, хвилини й секунди. Зміни для одного запису не змінюють типових параметрів.
+- **Telegram.** Якщо сервіс просить зачекати, програма витримує вказану паузу й продовжує з першого непідтвердженого блока. Повторні паузи не вичерпують мережеві спроби.
+- **Зв’язок із проєктом.** У розділі «Про програму» є [новини](https://t.me/TwitchVODArchiver) і [приватні повідомлення](https://t.me/TwitchVODArchiver?direct). Підтримка проєкту має окремий розділ у налаштуваннях.
 
-- **Версія та оновлення.** Коли ви відкриваєте програму, вона перевіряє останній стабільний випуск GitHub не частіше ніж раз на 24 години. Під час роботи за розкладом перевірки немає. Можна вибрати **Пізніше** або будь-коли натиснути **Перевірити оновлення** вручну. Коли доступний пакунок новішої версії для вашої системи, натисніть **Оновити** й підтвердьте перезапуск. Програма звірить SHA-256, замінить власні файли й збереже налаштування, бібліотеку, сесію Telegram та чергу.
-- **Зворотний зв’язок.** Окремі форми для помилок і пропозицій відкриваються на GitHub мовою інтерфейсу. Програма підставляє версію, номер збірки й ОС. Ви перевіряєте текст і публікуєте його самостійно. Звернення публічні. Журнали та налаштування автоматично не додаються.
-- **Подяка.** Можна добровільно підтримати проєкт через [банку monobank](https://send.monobank.ua/jar/AeGTwjxReX) або відкрити [репозиторій](https://github.com/keleriuss/twitch-vod-archiver) і натиснути **Star**.
-- **Довідка.** На цій самій сторінці є посібник вибраною мовою, посилання на GitHub, ліцензія й інформація про сторонні компоненти.
+Для нового інтерфейсу Windows потрібен Microsoft Edge WebView2 Runtime, для Linux — WebKitGTK 4.1 (від 2.40). У Debian 12 його можна встановити командою `sudo apt install libwebkit2gtk-4.1-0`. Без цієї бібліотеки Linux відкриває класичний інтерфейс.
 
-Для переходу з v1.0.0 або початкової збірки 68 завантажте архів вручну. Надалі програма пропонуватиме лише новіші публічні версії.
+Для оновлення з v1.1.0 відкрийте **Налаштування → Про програму → Перевірити оновлення**. Якщо кнопки встановлення немає, скористайтеся [посібником](work/README.md).
 
 ### Завантаження
 
 | Пакунок | Як запустити |
 | --- | --- |
-| [Windows x64 · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.1.0/TwitchVODArchiver-v1.1.0-Windows-x64.zip) | Розпакуйте всю папку й запустіть `TwitchVODArchiver.exe`. |
-| [Linux x86-64 · TAR.GZ](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.1.0/TwitchVODArchiver-v1.1.0-Linux-x86_64.tar.gz) | Потрібні glibc 2.36+ та X11 або XWayland. Виконайте команди нижче без `sudo`. |
-| [Вихідний код · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.1.0/TwitchVODArchiver-v1.1.0-source.zip) | Код для обох систем, тести й сценарії збірки. |
-| [Контрольні суми SHA-256](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.1.0/SHA256SUMS.txt) | Для перевірки трьох архівів вище. |
+| [Windows x64 · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.0/TwitchVODArchiver-v1.2.0-Windows-x64.zip) | Розпакуйте всю папку й запустіть `TwitchVODArchiver.exe`. |
+| [Linux x86-64 · TAR.GZ](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.0/TwitchVODArchiver-v1.2.0-Linux-x86_64.tar.gz) | Потрібні glibc 2.36+ та X11 або XWayland. Виконайте команди нижче без `sudo`. |
+| [Вихідний код · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.0/TwitchVODArchiver-v1.2.0-source.zip) | Код для обох систем, тести й сценарії збірки. |
+| [Контрольні суми SHA-256](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.0/SHA256SUMS.txt) | Для перевірки трьох архівів вище. |
 
 ```bash
-tar -xzf TwitchVODArchiver-v1.1.0-Linux-x86_64.tar.gz
+tar -xzf TwitchVODArchiver-v1.2.0-Linux-x86_64.tar.gz
 ./TwitchVODArchiver/TwitchVODArchiver
 ```
 
@@ -38,7 +38,7 @@ tar -xzf TwitchVODArchiver-v1.1.0-Linux-x86_64.tar.gz
 ### Перший запуск
 
 1. Для тесту без публікації відкрийте **Налаштування → Збереження**. Увімкніть збереження оригіналу на диску й вимкніть надсилання в Telegram.
-2. Відкрийте **Бібліотека → Додати VOD** і вставте посилання на публічний запис. Виберіть якість, повний запис або уривок. Для цього не потрібні ключі Twitch.
+2. Відкрийте **Бібліотека → Додати запис → Посилання на Twitch** і вставте посилання на публічний запис. Виберіть повний запис або уривок. Ключі Twitch для цього не потрібні.
 3. Для публікації підключіть свій обліковий запис Telegram і виберіть канал із правом публікації. Для щоденної перевірки вкажіть логін каналу Twitch і ключі застосунку. Підказки доступні в налаштуваннях кожного сервісу.
 
 ### Можливості
@@ -54,7 +54,7 @@ tar -xzf TwitchVODArchiver-v1.1.0-Linux-x86_64.tar.gz
 
 - Зберігайте записи Twitch на диску, надсилайте в Telegram або поєднуйте обидва способи. Файли архіву отримують дату й назву стріму.
 - Вибирайте окремі папки для архіву й тимчасових файлів. Програма перевіряє вільне місце та цілісність відео. За вашим вибором вона очищає тимчасові файли після підтвердження надсилання.
-- Фільтруйте бібліотеку за чергою, повними записами, уривками й помилками. Переглядайте тривалість, стан, шлях і кількість надісланих частин. Відкривайте збережені оригінали або імпортуйте дані з попередньої папки.
+- Фільтруйте бібліотеку за чергою, повними записами, уривками й помилками. Переглядайте тривалість, стан, шлях і кількість надісланих частин. Відкривайте збережені оригінали.
 - Додавайте завдання під час обробки. Черга переходить до наступного запису автоматично. Зупиняйте всю чергу й відновлюйте її вручну навіть після перезапуску. Повторюйте завдання, прибирайте їх із черги чи бібліотеки зі збереженням відео на диску.
 
 #### Публікація в Telegram
@@ -70,7 +70,7 @@ tar -xzf TwitchVODArchiver-v1.1.0-Linux-x86_64.tar.gz
 - Перевіряйте канал вручну або щодня за місцевим часом через Планувальник завдань Windows чи користувацький таймер systemd у Linux. Вибирайте, чи додавати наявні записи під час першої перевірки й чи докачувати активні VOD.
 - Відстежуйте поточний етап і прогрес, переглядайте журнал та результати запусків. Після тимчасової помилки запуск за розкладом повторюється до трьох разів.
 - Отримуйте сповіщення Windows про початок планового завантаження, коли вікно закрите, і повідомлення в Telegram про проблеми з автоматичною обробкою.
-- Перемикайте українську й англійську мови, світлу й темну теми. У Windows можна використовувати системну тему. У налаштуваннях є покрокові підказки для отримання ключів Twitch і Telegram.
+- Вибирайте українську або англійську мову в налаштуваннях. Світлу й темну теми можна перемикати у верхній панелі.
 
 ### Оновлення й приватність
 
@@ -88,28 +88,28 @@ Save entire Twitch recordings or clips to disk, Telegram or both. For a local vi
 
 **[User guide](work/GUIDE.en.md)** · [Build from source](BUILD.en.md) · [License](LICENSE)
 
-### What’s new in v1.1.0
+### What’s new in v1.2.0
 
-Open **Settings → About** to check for updates, report a bug or support the project.
+- **A shared desktop interface for Windows and Linux.** The app opens on Schedule. Search, filter and sort the library or expand a recording for details. The queue and current processing stage stay in view.
+- **Add recording.** Paste a Twitch link or select a local file in the same dialog. Enter hours, minutes and seconds for a clip. Changes for one recording leave your defaults intact.
+- **Telegram uploads.** When Telegram requests a pause, the app waits for the specified time and resumes at the first unconfirmed block. Repeated pauses do not use up network retries.
+- **Contact the project.** Open About for [news](https://t.me/TwitchVODArchiver) and [direct messages](https://t.me/TwitchVODArchiver?direct). Project support has its own section in Settings.
 
-- **Version and updates.** Opening the app checks GitHub for a stable release at most once every 24 hours. Scheduled jobs skip this check. Choose **Later** to dismiss the notice or use **Check for updates** manually at any time. When a newer package is available for your system, click **Update** and confirm the restart. The app verifies SHA-256 and replaces its program files while keeping your settings, library, Telegram session and queue.
-- **Feedback.** Separate GitHub forms for bugs and suggestions open in your interface language. The app fills in the version, build number and operating system. You review and submit the text yourself. Issues are public. Logs and settings are never attached automatically.
-- **Support the project.** Optionally contribute via the [monobank jar](https://send.monobank.ua/jar/AeGTwjxReX) or open the [repository](https://github.com/keleriuss/twitch-vod-archiver) and click **Star**.
-- **Help.** The same page provides the guide in your language, GitHub links, the license and third-party information.
+The new interface requires Microsoft Edge WebView2 Runtime on Windows or WebKitGTK 4.1 (2.40 or later) on Linux. On Debian 12, run `sudo apt install libwebkit2gtk-4.1-0`. Without this library Linux opens the classic interface.
 
-If you have v1.0.0 or the original build 68, download the archive manually. Future checks will offer only newer public versions.
+To update from v1.1.0, open **Settings → About → Check for updates**. If the install button is missing, see the [guide](work/GUIDE.en.md).
 
 ### Downloads
 
 | Package | How to start |
 | --- | --- |
-| [Windows x64 · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.1.0/TwitchVODArchiver-v1.1.0-Windows-x64.zip) | Extract the entire folder and run `TwitchVODArchiver.exe`. |
-| [Linux x86-64 · TAR.GZ](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.1.0/TwitchVODArchiver-v1.1.0-Linux-x86_64.tar.gz) | Requires glibc 2.36+ and X11 or XWayland. Run the commands below without `sudo`. |
-| [Source code · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.1.0/TwitchVODArchiver-v1.1.0-source.zip) | Source, tests and build scripts for both platforms. |
-| [SHA-256 checksums](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.1.0/SHA256SUMS.txt) | Verify the three archives above. |
+| [Windows x64 · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.0/TwitchVODArchiver-v1.2.0-Windows-x64.zip) | Extract the entire folder and run `TwitchVODArchiver.exe`. |
+| [Linux x86-64 · TAR.GZ](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.0/TwitchVODArchiver-v1.2.0-Linux-x86_64.tar.gz) | Requires glibc 2.36+ and X11 or XWayland. Run the commands below without `sudo`. |
+| [Source code · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.0/TwitchVODArchiver-v1.2.0-source.zip) | Source, tests and build scripts for both platforms. |
+| [SHA-256 checksums](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.0/SHA256SUMS.txt) | Verify the three archives above. |
 
 ```bash
-tar -xzf TwitchVODArchiver-v1.1.0-Linux-x86_64.tar.gz
+tar -xzf TwitchVODArchiver-v1.2.0-Linux-x86_64.tar.gz
 ./TwitchVODArchiver/TwitchVODArchiver
 ```
 
@@ -118,7 +118,7 @@ tar -xzf TwitchVODArchiver-v1.1.0-Linux-x86_64.tar.gz
 ### First run
 
 1. To test without posting, open **Settings → Storage**. Enable **Keep the original on disk** and disable **Send to Telegram**.
-2. Open **Library → Add VOD** and paste a public recording link. Choose the quality and either a full recording or a clip. No Twitch keys are required for this step.
+2. Open **Library → Add recording → Twitch link** and paste a public recording link. Choose a full recording or a clip. No Twitch API credentials are required.
 3. To post, connect your Telegram account and choose a channel where you can publish. For daily checks, enter the Twitch channel login and application credentials. Both services have setup instructions under Settings.
 
 ### Features
@@ -134,7 +134,7 @@ tar -xzf TwitchVODArchiver-v1.1.0-Linux-x86_64.tar.gz
 
 - Save Twitch recordings to disk, send them to Telegram or do both. Archive filenames include the date and stream title.
 - Choose separate archive and temporary folders. The app checks available space and video integrity. Optionally clean up temporary files after Telegram confirms publication.
-- Filter your library by queued jobs, full recordings, clips and errors. View duration, status, file path and the number of parts sent. Open saved originals or import data from a previous folder.
+- Filter your library by queued jobs, full recordings, clips and errors. View duration, status, file path and the number of parts sent. Open saved originals.
 - Add jobs during processing. The queue advances automatically. Pause the entire queue and resume it manually, even after restarting. Retry jobs, remove them from the queue or delete their library entries while keeping videos on disk.
 
 #### Publishing to Telegram
@@ -150,7 +150,7 @@ tar -xzf TwitchVODArchiver-v1.1.0-Linux-x86_64.tar.gz
 - Check a channel manually or daily at a local time using Windows Task Scheduler or a systemd user timer on Linux. Choose whether to include existing recordings on the first check and keep downloading active VODs.
 - Follow the current stage and progress, review logs and check run results. Scheduled runs retry up to three times after a temporary failure.
 - Get Windows notifications when scheduled downloads start with the window closed, and Telegram alerts about problems with automatic processing.
-- Switch between Ukrainian and English and between light and dark themes. Windows also offers a system theme option. Settings include step-by-step instructions for getting Twitch and Telegram keys.
+- Choose Ukrainian or English in Settings. Switch between light and dark themes in the top bar.
 
 ### Updates and privacy
 
