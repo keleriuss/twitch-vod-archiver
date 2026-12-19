@@ -45,11 +45,40 @@ if sys.platform == "win32":
 
 pyz = PYZ(a.pure)
 
+version_info = None
+if sys.platform == "win32":
+    import ast
+    from pathlib import Path
+    from PyInstaller.utils.win32.versioninfo import (
+        FixedFileInfo, StringFileInfo, StringStruct, StringTable,
+        VarFileInfo, VarStruct, VSVersionInfo,
+    )
+    # Read the constants without importing the GUI or its local settings.
+    module = ast.parse((Path(SPECPATH) / "app.py").read_text(encoding="utf-8-sig"))
+    fields = {node.targets[0].id: ast.literal_eval(node.value) for node in module.body
+              if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
+              and node.targets[0].id in {"VERSION", "BUILD"}}
+    public = fields["VERSION"]
+    numbers = tuple(map(int, public.split(".")))
+    file_version = (*numbers, fields["BUILD"])
+    version_info = VSVersionInfo(
+        ffi=FixedFileInfo(filevers=file_version, prodvers=(*numbers, 0),
+                          mask=0x3f, flags=0, OS=0x40004, fileType=1, subtype=0, date=(0, 0)),
+        kids=[StringFileInfo([StringTable("040904B0", [
+            StringStruct("ProductName", "Twitch VOD Archiver"),
+            StringStruct("FileDescription", "Twitch VOD Archiver"),
+            StringStruct("OriginalFilename", "TwitchVODArchiver.exe"),
+            StringStruct("ProductVersion", public),
+            StringStruct("FileVersion", ".".join(map(str, file_version))),
+        ])]), VarFileInfo([VarStruct("Translation", [1033, 1200])])],
+    )
+
 exe = EXE(
     pyz,
     a.scripts,
     [],
     exclude_binaries=True,
+    version=version_info,
     name='TwitchVODArchiver',
     debug=False,
     bootloader_ignore_signals=False,

@@ -33,7 +33,14 @@ if os.name == "nt":
     import windows_notifications
 
 
-VERSION = "r67"
+VERSION = "1.0.0"
+BUILD = 67
+
+
+def version_label():
+    return tr("Версія {0} (збірка {1})").format(VERSION, BUILD)
+
+
 ROOT = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
 WINDOWS = os.name == "nt"
 HIDDEN_PROCESS = subprocess.CREATE_NO_WINDOW if WINDOWS else 0
@@ -916,7 +923,6 @@ class App:
             messagebox.showerror(tr('Налаштування'), str(exc))
             raise SystemExit(2) from None
         self.root = tk.Tk()
-        self.root.title(f"Twitch VOD Archiver · {VERSION}")
         self.root.geometry("1080x680")
         self.root.minsize(720, 540)
         self.language = select_language(self.data.get("language"))
@@ -970,6 +976,7 @@ class App:
         self.status_timer = self.root.after(6000, self.status.set, "")
 
     def _build(self) -> None:
+        self.root.title(f"Twitch VOD Archiver · {version_label()}")
         outer = ttk.Frame(self.root, padding=(0, 0, 0, 8), style="Shell.TFrame")
         self.outer = outer
         outer.pack(fill="both", expand=True)
@@ -1011,7 +1018,7 @@ class App:
         brand.grid(row=0,column=1,sticky="ew")
         self.navigation.columnconfigure(1,weight=1)
         ttk.Label(brand, text="VOD Archiver", style="Brand.TLabel").pack(anchor="w")
-        ttk.Label(brand, text="Twitch", style="Hint.TLabel").pack(anchor="w")
+        ttk.Label(brand, text=f"Twitch · v{VERSION}", style="Hint.TLabel").pack(anchor="w")
         tabs = ((tr('Бібліотека'), "library"), (tr('Розклад'), "schedule"),
                 (tr('Налаштування'), "settings"), (tr('Журнал'), "log"))
         nav = ttk.Frame(self.navigation)
@@ -1266,6 +1273,9 @@ class App:
             button.selected = code == self.language
             button.pack(anchor="w", pady=3)
             self.language_controls[code] = button
+        ttk.Label(groups[tr("Мова")][1], text=version_label(), style="Hint.TLabel").pack(
+            anchor="w", pady=(12, 0))
+
         def field(panel, key, picker=None, choices=None):
             label = ttk.Frame(panel)
             label.pack(anchor="w", pady=(5 if key in connection_help.HINTS else 7, 3))

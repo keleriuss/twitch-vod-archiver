@@ -1,0 +1,59 @@
+name: Linux x86-64 · Build and test / Збірка й перевірка
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    container: debian:bookworm
+    timeout-minutes: 40
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      LANG: C.UTF-8
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Dependencies / Залежності
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends git ca-certificates curl python3-venv python3-tk libpython3.11 gcc make libc6-dev nasm pkg-config binutils fonts-dejavu-core xz-utils xvfb xauth x11-utils ffmpeg
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test / Тести
+        run: |
+          python3 -m venv /tmp/tests
+          /tmp/tests/bin/pip install -q -r work/requirements-linux.txt cryptg==0.6.0
+          xvfb-run -a /tmp/tests/bin/python -m unittest discover -s work -p 'test_*.py'
+      - name: Build / Збірка
+        run: bash work/build_linux.sh dist-linux
+      - name: Verify extracted application / Перевірка розпакованої програми
+        run: |
+          tar -xzf dist-linux/*.tar.gz -C /tmp
+          cd /tmp/TwitchVODArchiver
+          test -s README.md && test -s GUIDE.en.md && test -s LICENSE
+          bin/ffmpeg -v error -f lavfi -i testsrc2=size=320x180:rate=25 -t 1 -c:v libx264 /tmp/sample.mp4
+          bin/ffprobe -v error -show_entries stream=codec_name /tmp/sample.mp4 | grep 'h264'
+          for lang in uk en; do
+            printf '{"language":"%s"}\n' "$lang" > config.json
+            xvfb-run -a bash -ec '
+              ./TwitchVODArchiver &
+              pid=$!
+              trap "kill $pid 2>/dev/null || true" EXIT
+              for i in {1..30}; do
+                sleep 1
+                kill -0 "$pid"
+                if xwininfo -root -tree | grep "Twitch VOD Archiver · "; then exit 0; fi
+              done
+              exit 1'
+          done
+          cd -
+          sha256sum dist-linux/*.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-x86_64
+          path: dist-linux/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3

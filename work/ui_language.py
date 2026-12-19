@@ -103,6 +103,7 @@ def display_saved_message(text):
 
 
 ENGLISH = {
+    "Версія {0} (збірка {1})": "Version {0} (build {1})",
     'Тривалість плейлиста {0:.1f} с, Twitch повідомляє {1:.1f} с. Незавершений запис збережено.': 'The playlist is {0:.1f} s long, but Twitch reports {1:.1f} s. The partial recording has been preserved.',
     'Не вдалося розшифрувати дані в config.json. Відкрий програму під тим самим обліковим записом Windows на тому самому комп’ютері або віднови файл із резервної копії.': 'Could not decrypt config.json. Use the same Windows account on the original computer or restore the file from a backup.',
     'Windows не вдалося зашифрувати приватні налаштування. Файл config.json не змінено.': 'Windows could not encrypt your private settings. The config.json file is unchanged.',

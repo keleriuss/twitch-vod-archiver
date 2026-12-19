@@ -19,7 +19,7 @@ ffmpeg_version=8.1.4
 ffmpeg_source="ffmpeg-$ffmpeg_version.tar.xz"
 ffmpeg_sha256=8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac
 app=TwitchVODArchiver
-version=$(sed -nE 's/^VERSION = "(r[0-9]+)"\r?$/\1/p' "$src/app.py")
+version=$(sed -nE 's/^VERSION = "([0-9]+[.][0-9]+[.][0-9]+)"\r?$/\1/p' "$src/app.py")
 [[ -n $version ]] || { echo "Missing release number in app.py" >&2; exit 1; }
 x264_source=x264_0.164.3095+gitbaee400.orig.tar.gz
 x264_sha256=8b237e94b08c196a1da22f2f25875f10be4cff3648df4eeff21e00da8f683fc2
@@ -96,5 +96,5 @@ for pkg in python3.11 libpython3.11 libtcl8.6 libtk8.6 tcl8.6 tk8.6 libssl3 libs
     fi
 done
 
-tar --owner=0 --group=0 --numeric-owner -czf "$out/$app-Linux-x86_64-$version.tar.gz" \
+tar --owner=0 --group=0 --numeric-owner -czf "$out/$app-v$version-Linux-x86_64.tar.gz" \
     -C "$build/dist" "$app"

@@ -31,6 +31,13 @@ class ArchiverChecks(unittest.TestCase):
             setting.start()
             self.addCleanup(setting.stop)
 
+    def test_public_version_and_internal_build_are_distinct(self):
+        self.assertRegex(app.VERSION, r"^\d+\.\d+\.\d+$")
+        self.assertIsInstance(app.BUILD, int)
+        self.assertEqual(app.version_label(), f"Версія {app.VERSION} (збірка {app.BUILD})")
+        with patch("ui_language.language", "en"):
+            self.assertEqual(app.version_label(), f"Version {app.VERSION} (build {app.BUILD})")
+
     def test_changed_document_at_each_album_position_blocks_confirmation(self):
         ids = [51, 52, 53]
         pending = {"after_id": 2, "marker": "#test", "document_ids": ids, "random_ids": [7, 8, 9]}
