@@ -1,8 +1,8 @@
-# Build v1.2.0 from source
+# Build v1.2.1 from source
 
 [Українська](BUILD.md) · [User guide](work/GUIDE.en.md)
 
-For Windows tests, add the `bin` folder from the extracted Windows v1.2.0 release to PATH. On Linux, use the system FFmpeg and FFprobe for tests.
+For Windows tests, add the `bin` folder from the extracted Windows v1.2.1 release to PATH. On Linux, use the system FFmpeg and FFprobe for tests.
 
 Run these commands from the extracted project root, in a new folder without settings, credentials or sessions. The application needs FFmpeg and FFprobe.
 
@@ -20,7 +20,7 @@ py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m PyInstaller --workpath build --distpath dist work\TwitchVODArchiver.spec
 ```
 
-Open `dist\TwitchVODArchiver`. Keep `_internal` next to the executable. Copy the `bin` directory from the v1.2.0 Windows package or build the media tools as described below. When distributing, include LICENSE, the manuals, third-party notices, corresponding sources and build scripts. Keep your settings and session separate.
+Open `dist\TwitchVODArchiver`. Keep `_internal` next to the executable. Copy the `bin` directory from the v1.2.1 Windows package or build the media tools as described below. When distributing, include LICENSE, the manuals, third-party notices, corresponding sources and build scripts. Keep your settings and session separate.
 
 ### FFmpeg and FFprobe for Windows
 

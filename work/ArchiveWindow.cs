@@ -22,7 +22,7 @@ sealed class ArchiveWindow : Form {
         Application.Run(new ArchiveWindow());
     }
     ArchiveWindow(){
-        Text="Twitch VOD Archiver · 1.2.0 (83)";
+        Text="Twitch VOD Archiver · 1.2.1 (84)";
         Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         FormBorderStyle=FormBorderStyle.None; StartPosition=FormStartPosition.CenterScreen;
         MinimumSize=new Size(720,540); Size=new Size(Math.Min(1160,Screen.PrimaryScreen.WorkingArea.Width),Math.Min(760,Screen.PrimaryScreen.WorkingArea.Height));

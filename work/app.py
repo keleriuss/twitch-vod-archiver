@@ -26,15 +26,15 @@ import about
 import updater
 import connection_help
 from ui_language import display_saved_message, tr, select_language
-from recording import duration_text
+from recording import duration_text, request_conflict, request_guard
 
 if os.name == "nt":
     import private_settings
     import windows_notifications
 
 
-VERSION = "1.2.0"
-BUILD = 83
+VERSION = "1.2.1"
+BUILD = 84
 
 
 def version_label():
@@ -1070,25 +1070,31 @@ class Controller:
 
     def _queue_vod(self, video_id: str, options=None) -> bool:
         resume = options == {"resume_paused": True}
-        if not resume and ((REQUESTS / f"{video_id}.pause").exists()
-                           or self._read_state().get("seen", {}).get(video_id, {}).get("status") == "paused"):
-            self._notice(tr('Завдання зупинено'), tr('Вибери цей запис у бібліотеці й натисни «Продовжити».'))
-            return False
         mode=(options or {}).get("archive_mode") or ("telegram" if video_id.startswith("file_") else None)
         if not mode and (resume or options is None):
             mode=self._read_state().get("seen",{}).get(video_id,{}).get("archive_mode")
         if not (self._save(task_mode=mode) if mode else self._save()):
             return False
         try:
-            REQUESTS.mkdir(exist_ok=True)
-            target = REQUESTS / f"{video_id}.json"
-            if options is None:
-                target.touch()
-            else:
-                temp = REQUESTS / f"{uuid.uuid4().hex}.tmp"
-                temp.write_text(json.dumps(options), encoding="utf-8")
-                temp.replace(target)
-        except OSError as exc:
+            with request_guard(REQUESTS):
+                entry = self._read_state().get('seen', {}).get(video_id, {})
+                if not resume and ((REQUESTS / f"{video_id}.pause").exists() or entry.get('status') == 'paused'):
+                    raise ValueError(tr('Вибери цей запис у бібліотеці й натисни «Продовжити».'))
+                if entry and entry.get('status') in ('queued','failed','skipped') and worker_running() is not False:
+                    raise ValueError(tr('Цей запис уже в обробці. Зачекайте або зупиніть чергу.'))
+                if entry and options and not video_id.startswith('file_'):
+                    folder = ROOT / (self._collect().get('DOWNLOAD_DIR') or 'downloads') / video_id
+                    conflict = request_conflict(entry, options, folder)
+                    if conflict:
+                        raise ValueError(conflict)
+                target = REQUESTS / f"{video_id}.json"
+                if options is None:
+                    target.touch()
+                else:
+                    temp = REQUESTS / f"{uuid.uuid4().hex}.tmp"
+                    temp.write_text(json.dumps(options), encoding="utf-8")
+                    temp.replace(target)
+        except (OSError, ValueError) as exc:
             self._notice(tr('Черга VOD'), str(exc))
             return False
         self.waiting_jobs.add(video_id)
@@ -1309,14 +1315,26 @@ class Controller:
                 identity = stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns
                 if identity == self.log_file_id:
                     return
-                if stat.st_size > 200_000:
-                    file.seek(stat.st_size-200_000)
-                    file.readline()
-                self.log_text = file.read().decode("utf-8",errors="replace")
+                # Read only appended bytes; check the boundary in case the file was
+                # truncated and rewritten between polls without changing its inode.
+                start = max(0, stat.st_size - 200_000)
+                previous = self.log_file_id
+                tail = b''
+                if previous and previous[:2] == identity[:2] and start < previous[2] < stat.st_size:
+                    cached = self._log_bytes
+                    boundary = cached[-64:]
+                    file.seek(previous[2] - len(boundary))
+                    if file.read(len(boundary)) == boundary:
+                        tail = cached[-(previous[2]-start):]
+                file.seek(start + len(tail))
+                self._log_bytes = tail + file.read(stat.st_size - start - len(tail))
+                visible = self._log_bytes.partition(b'\n')[2] if start else self._log_bytes
+                self.log_text = visible.decode('utf-8', errors='replace')
                 self.log_file_id = identity
         except FileNotFoundError:
             if self.log_file_id is None: return
             self.log_file_id = None
+            self._log_bytes = b''
             self.log_text = ""
         except OSError:
             return

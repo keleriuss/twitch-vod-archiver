@@ -103,6 +103,13 @@ def display_saved_message(text):
 
 
 ENGLISH = {
+    'Канал невідомий': 'Unknown channel',
+    'Черга оновлюється. Спробуйте ще раз.': 'The queue is being updated. Please try again.',
+    'Цей запис уже надіслано в Telegram.': 'This recording has already been sent to Telegram.',
+    'Оригінал цього запису вже є на диску.': 'The original recording is already on disk.',
+    'Надсилання вже почалося. Продовжте завдання з попередніми параметрами.': 'The upload has started. Resume the job with its original settings.',
+    'Є збережені файли. Продовжте завдання з попередніми параметрами.': 'Saved files exist. Resume the job with its original settings.',
+    'Цей запис уже в обробці. Зачекайте або зупиніть чергу.': 'This recording is already being processed. Wait or pause the queue.',
     "Не вдалося запустити інтерфейс Linux. Перевірте WebKitGTK 4.1.": "Could not start the Linux interface. Check WebKitGTK 4.1.",
     "Нове завантаження": "New download",
     "Завантажити": "Download",

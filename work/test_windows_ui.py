@@ -4,7 +4,9 @@ from pathlib import Path
 import queue
 import subprocess
 import sys
+import tempfile
 import threading
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
@@ -14,6 +16,30 @@ import windows_ui
 
 
 class WindowsEventChecks(unittest.TestCase):
+    def test_log_tail_append_rollover_truncate_rotate_and_delete(self):
+        ui = SimpleNamespace(log_file_id=None, log_text='')
+        with tempfile.TemporaryDirectory() as folder, patch.object(app, 'LOG', Path(folder)/'log'):
+            def check():
+                app.Controller._refresh_log(ui)
+                raw = app.LOG.read_bytes() if app.LOG.exists() else b''
+                expected = raw[-200000:].partition(b'\n')[2] if len(raw)>200000 else raw
+                self.assertEqual(ui.log_text, expected.decode('utf-8', errors='replace'))
+            app.LOG.write_bytes(('Запис\n' * 19000).encode())
+            check()
+            for suffix in (b'a',b'\n',b'test\n'*2000,b'partial \xd0',b'\x90\n'):
+                with app.LOG.open('ab') as f:
+                    f.write(suffix)
+                check()
+            app.LOG.write_bytes(b'short\n')
+            check()
+            app.LOG.write_bytes(b'replaced in place\n')
+            check()
+            app.LOG.rename(app.LOG.with_suffix('.old'))
+            app.LOG.write_bytes(b'new file\n')
+            check()
+            app.LOG.unlink()
+            check()
+
     def test_update_waits_for_initial_webview_state(self):
         b = desktop_bridge.Desktop.__new__(desktop_bridge.Desktop)
         b.u = b.a = Mock()

@@ -53,6 +53,7 @@ function theme(v){
 }
 function go(n){
  $('toast').hidden=true;
+ observer.disconnect();
  closeMenu();page=n;topbar();
  const m=$('main');m.className=(n===0?'library':'secondary')+' od-scroll';m.scrollTop=0;
  if(n===0){
@@ -63,32 +64,67 @@ function go(n){
   <label class="od-row finder">${icon('search')}<input type="search" id="find" aria-label="Пошук у бібліотеці" value="${esc(query)}" placeholder="Пошук у бібліотеці"><kbd>/</kbd></label>
   <div class="od-row listControls"><button class="btn subtle" data-act="filters" id="filterBtn" aria-haspopup="true"></button>${button('sort','sort','','ghost','Сортувати записи')}</div>
  </div>
- <div class="tableHead tracks" aria-hidden="true"><span class="seq">№</span><span class="titleHead">Запис</span><span class="dur">Тривалість</span><span class="size">Розмір</span><span class="st">Стан</span><span></span></div><div id="list"></div></section>`;
- $('find').oninput=e=>{query=e.target.value;renderList()};
- renderList()
+  <div class="tableHead tracks" aria-hidden="true"><span class="seq">№</span><span class="titleHead">Запис</span><span class="dur">Тривалість</span><span class="size">Розмір</span><span class="st">Стан</span><span></span></div>
+  ${button('earlierRecords','','Показати попередні','outline')}<div id="list"></div>${button('moreRecords','','Показати ще','outline')}</section>`;
+ $('find').oninput=e=>{query=e.target.value;renderList(true)};
+ renderList(true)
  }else if(n===1)schedule();else if(n===2)settings();else renderLog();renderBar()
 }
-function renderList(){
+const batch=80;
+let listStart=0,listEnd=batch,logEnd=batch;
+
+// Unchanged records and events keep their object identity across patches.
+function syncRows(container,rows,html,offset=0){
+ const wanted=new Set(rows),kept=new Map();
+ for(const el of Array.from(container.children)){
+  if(wanted.has(el.rowData))kept.set(el.rowData,el);
+  else{if(el.rowData?.file)observer.unobserve(el);el.remove()}
+ }
+ const template=document.createElement('template');
+ template.innerHTML=rows.map((r,i)=>kept.has(r)?'':html(r,i+offset)).join('');
+ let next=container.firstElementChild;
+ rows.forEach((r,i)=>{
+  const el=kept.get(r)||template.content.firstElementChild;
+  if(el!==next)container.insertBefore(el,next);
+  else next=next.nextElementSibling;
+  if(!el.rowData){
+   el.rowData=r;
+   if(r.file&&!thumbs.has(r.id))observer.observe(el)
+  }else if(r.id&&el.rowIndex!==i+offset)el.querySelector('.seq').textContent=String(i+offset+1).padStart(2,'0');
+  el.rowIndex=i+offset
+ })
+}
+function renderList(reset=false){
  if(page!==0)return;
- observer.disconnect();
+ if(reset){listStart=0;listEnd=batch}
  const data=visible();
  document.querySelector('.tableHead').hidden=!data.length;
  $('count').textContent=data.length;$('filterBtn').innerHTML=icon('filter')+`<span>${filter?filters[filter]:'Усі записи'}</span>`+icon('down');
- if(!data.some(r=>r.id===selected))selected=null;
- $('list').innerHTML=data.map((r,i)=>`<article class="record${r.id===selected?' chosen':''}" data-id="${r.id}">
+ const index=selected===null?-1:data.findIndex(r=>r.id===selected);
+ if(index<0)selected=null;
+ // A jump or sort can move the selection far beyond the first batch.
+ if(index>=0&&(index<listStart||index>=listEnd)){
+  listStart=Math.floor(index/batch)*batch;listEnd=listStart+batch
+ }else if(listStart>=data.length){listStart=0;listEnd=batch}
+ document.querySelector('[data-act="earlierRecords"]').hidden=!listStart;
+ document.querySelector('[data-act="moreRecords"]').hidden=listEnd>=data.length;
+ syncRows($('list'),data.slice(listStart,listEnd),recordHTML,listStart);
+ if(!data.length)$('list').innerHTML=`<div class="empty">${icon('library')}<h3>${records.length?'За цим запитом немає записів':'Бібліотека порожня'}</h3>${records.length?button('clear','','Скинути фільтри','outline'):'<p class="sub">Скористайтеся кнопкою «Додати запис» угорі.</p>'}</div>`
+}
+function recordHTML(r,i){
+ return `<article class="record${r.id===selected?' chosen':''}" data-id="${r.id}">
  <button type="button" class="pick tracks" data-act="pick:${r.id}" aria-expanded="${r.id===selected}" aria-controls="rec-${r.id}">
  <span class="seq">${String(i+1).padStart(2,'0')}</span>
  <span class="preview">${shot(r)}</span>
  <span class="desc od-field"><strong class="od-truncate">${esc(r.title)}</strong><span class="meta od-row"><span class="channel od-truncate">${esc(r.channel)}</span><i></i><span class="od-nowrap">${esc(dateLabel(r))}</span>${r.clip?`<span class="clip od-row">${icon('cut')}Уривок</span>`:''}</span></span>
  <span class="dur od-nowrap">${esc(r.duration||'—')}</span><span class="size od-nowrap">${amount(r.size)}</span>${recordBadge(r)}<span class="arrow">${icon('down')}</span></button>
- <div id="rec-${r.id}" class="expanded tracks" ${r.id===selected?'':'hidden'}>${r.id===selected?details(r):''}</div></article>`).join('')||`<div class="empty">${icon('library')}<h3>${records.length?'За цим запитом немає записів':'Бібліотека порожня'}</h3>${records.length?button('clear','','Скинути фільтри','outline'):'<p class="sub">Скористайтеся кнопкою «Додати запис» угорі.</p>'}</div>`;
- for(const r of data)if(r.file&&!thumbs.has(r.id))observer.observe(document.querySelector('[data-id="'+r.id+'"]'));
+ <div id="rec-${r.id}" class="expanded tracks" ${r.id===selected?'':'hidden'}>${r.id===selected?details(r):''}</div></article>`
 }
 function details(r){
  const parts=r.parts&&r.parts!=='—'?r.parts:'';
  const telegram=[r.tg?r.target:'',parts].filter(Boolean).map(esc).join(' · ');
  return `<div class="infoBlock"><strong class="fullName">${esc(r.title)}</strong>
- <div class="od-cluster specs"><span>${r.clip?'Уривок':'Повний запис'}</span><span>${esc(r.quality)}</span>${r.duration?`<span>${esc(r.duration)}</span>`:''}<span>${amount(r.size)}</span>${r.start?`<span>${esc(r.start)} – ${esc(r.end)}</span>`:''}</div>
+ <div class="od-cluster specs"><span>${r.clip?'Уривок':'Повний запис'}</span><span>${esc(r.quality)}</span>${r.duration?`<span>${esc(r.duration)}</span>`:''}<span class="detailSize">${amount(r.size)}</span>${r.start?`<span>${esc(r.start)} – ${esc(r.end)}</span>`:''}</div>
  ${r.disk&&r.folder?`<div class="path"><span>${r.state==='done'?'Збережено':'Місце збереження'}</span> · ${esc(r.folder)}</div>`:''}
  ${r.tg||parts?`<div class="path telegramTarget">Telegram${telegram?' · '+telegram:''}</div>`:''}
  ${r.error?`<p class="warning">${esc(r.error)}</p>`:''}${r.sound||r.track?`<small>${[r.sound?'Відновлення звуку':'',r.track?'Докачувати до кінця ефіру':''].filter(Boolean).join(' · ')}</small>`:''}</div>
@@ -96,6 +132,7 @@ function details(r){
 }
 function select(id,force=false){
  const prev=selected;selected=prev===id&&!force?null:id;
+ if(selected!==null&&!$('rec-'+id))renderList();
  for(const r of records.filter(x=>x.id===id||x.id===prev)){
  const panel=$('rec-'+r.id);if(!panel)continue;
  const show=selected===r.id;panel.hidden=!show;panel.innerHTML=show?details(r):'';
@@ -164,9 +201,16 @@ function settings(){
  $('main').innerHTML=head('Налаштування')+`<div class="config"><div class="side od-stack">${groups.map(([k,i,l])=>button('section:'+k,i,l,'ghost')).join('')}</div><section class="box od-stack" id="options"></section></div>`;settingsBody()
 }
 function renderLog(){
- const arr=logs.filter(x=>level==='all'||x[1]===level);
+ logEnd=batch;
  $('main').innerHTML=head('Журнал',button('logRefresh','retry','Оновити','outline'))+`<section class="box od-stack">${tabs('level',[['all','Усі'],['warn','Попередження'],['error','Помилки']],level)}
- <div>${arr.map(([t,k,s])=>`<div class="event"><time>${esc(t)}</time><span class="status ${k}">${icon(k==='info'?'info':'error')}${{info:'Подія',error:'Помилка',warn:'Увага'}[k]}</span><span class="message">${esc(s)}</span></div>`).join('')||'<p>Подій за цим фільтром немає.</p>'}</div></section>`
+ <div id="events"></div>${button('moreLogs','','Показати ще','outline')}</section>`;
+ renderEvents()
+}
+function renderEvents(){
+ const arr=level==='all'?logs:logs.filter(x=>x[1]===level);
+ document.querySelector('[data-act="moreLogs"]').hidden=logEnd>=arr.length;
+ syncRows($('events'),arr.slice(0,logEnd),([t,k,s])=>`<div class="event"><time>${esc(t)}</time><span class="status ${k}">${icon(k==='info'?'info':'error')}${{info:'Подія',error:'Помилка',warn:'Увага'}[k]}</span><span class="message">${esc(s)}</span></div>`);
+ if(!arr.length)$('events').innerHTML='<p>Подій за цим фільтром немає.</p>'
 }
 function modal(title,html,cls=''){
  $('toast').hidden=true;
@@ -183,13 +227,15 @@ function menu(b,html){
  m.style.top=Math.max(8,box.bottom+m.offsetHeight+8>innerHeight?box.top-m.offsetHeight-4:box.bottom+4)+'px';m.querySelector('button')?.focus()
 }
 function act(b){
- const [k,arg]=b.dataset.act.split(':'),id=Number(arg),r=records.find(x=>x.id===id);
+ const [k,arg]=b.dataset.act.split(':'),id=Number(arg),r=recordIndex.get(id);
  if(!['filters','sort'].includes(k))closeMenu();
  switch(k){
  case 'nav':go(id);break;
  case 'theme':theme(arg||(prefs.theme==='dark'?'light':'dark'));send('theme',{value:prefs.theme});document.querySelector('[data-act="theme"]').focus();break;
  case 'filters':menu(b,filters.map((v,i)=>button('filter:'+i,i===filter?'check':'',i===0?'Усі записи':v,i===filter?'selected':'')).join(''));break;
- case 'filter':filter=id;renderList();$('filterBtn').focus({preventScroll:true});break;
+  case 'filter':filter=id;renderList(true);$('filterBtn').focus({preventScroll:true});break;
+  case 'earlierRecords':listStart=Math.max(0,listStart-batch);renderList();break;
+  case 'moreRecords':listEnd+=batch;renderList();break;
 
  case 'add':openComposer();break;
  case 'src':composer.source=arg;clearRecordError();refreshComposer();break;
@@ -203,7 +249,7 @@ function act(b){
  case 'pick':select(id);break;
  case 'jump':query='';filter=0;selected=id;go(0);select(id,true);document.querySelector('.chosen .pick')?.focus({preventScroll:true});break;
  case 'sort':menu(b,[['new','Спочатку нові'],['old','Спочатку давніші'],['title','За назвою'],['length','За тривалістю']].map(([v,t])=>button('order:'+v,v===order?'check':'',t,v===order?'selected':'')).join(''));break;
- case 'order':order=arg;renderList();menuOwner?.focus();break;
+  case 'order':order=arg;renderList(true);menuOwner?.focus();break;
  case 'pause':send('pause');break;
  case 'queue':queue();break;
  case 'retry':case 'open':case 'resume':send(k,{id});closeModal();break;
@@ -216,7 +262,8 @@ function act(b){
  case 'section':section=arg;settingsBody();break;
  case 'save':save();break;
  case 'level':level=arg;renderLog();break;
- case 'logRefresh':send('log');renderLog();break;
+  case 'moreLogs':logEnd+=batch;renderEvents();break;
+  case 'logRefresh':send('log');break;
  case 'language':send('language',{value:arg,changes});break;
  case 'about':send('about',arg==='install'?{key:arg,changes}:{key:arg});break;
  case 'hint':{
@@ -283,17 +330,38 @@ function dateLabel(r){
 }
 function visible(){
  const key=query.toLocaleLowerCase().trim();
- return records.filter(r=>[true,pending(r)||r.state==='error',!r.clip,r.clip,r.state==='error'][filter]&&[r.title,r.channel,r.quality,r.label].join(' ').toLocaleLowerCase().includes(key))
+ return records.filter(r=>(!filter||[true,pending(r)||r.state==='error',!r.clip,r.clip,r.state==='error'][filter])&&(!key||[r.title,r.channel,r.quality,r.label].join(' ').toLocaleLowerCase().includes(key)))
  .sort((a,b)=>order==='old'?a.created.localeCompare(b.created):order==='title'?a.title.localeCompare(b.title,'uk'):order==='length'?(b.duration||'').localeCompare(a.duration||''):b.created.localeCompare(a.created))
 }
 function shot(r){
  return r.img?`<img class="od-media" alt="" src="${esc(r.img)}">`:`<span class="noart">${icon(r.local?'folder':r.clip?'cut':'film')}</span>`
 }
-const thumbs=new Map();
+const thumbs=new Map(),recordIndex=new Map();
+function updateRecords(m){
+ const patch=m.recordsPatch;
+ if(m.records){
+  recordIndex.clear();
+  const ids=new Set(m.records.map(r=>r.id));
+  for(const id of thumbs.keys())if(!ids.has(id))thumbs.delete(id)
+ }else for(const id of patch.removed){recordIndex.delete(id);thumbs.delete(id)}
+ for(const r of m.records||patch.upsert){
+  const thumb=thumbs.get(r.id);
+  if(!r.file||thumb?.folder!==r.folder)thumbs.delete(r.id);
+  else if(thumb)Object.assign(r,thumb);
+  recordIndex.set(r.id,r)
+ }
+ records=m.records||(patch.order?patch.order.map(id=>recordIndex.get(id)):Array.from(recordIndex.values()));
+ if(patch?.order){
+  recordIndex.clear();
+  for(const r of records)recordIndex.set(r.id,r)
+ }
+ renderList();renderBar();
+ if($('modal').open&&$('modal').classList.contains('queueModal'))queue()
+}
 const observer=new IntersectionObserver(items=>{
  for(const item of items)if(item.isIntersecting){
- const id=Number(item.target.dataset.id);
- if(!thumbs.has(id)){thumbs.set(id,{});send('thumb',{id})}
+ const id=Number(item.target.dataset.id),r=recordIndex.get(id);
+ if(r?.file&&item.target.isConnected&&!thumbs.has(id)){thumbs.set(id,{folder:r.folder});send('thumb',{id})}
  observer.unobserve(item.target)
  }
 });
@@ -631,6 +699,8 @@ const english={
  "Увага": "Warning",
  "Тема": "Theme",
  "Пошук у бібліотеці": "Search library",
+ "Показати ще": "Show more",
+ "Показати попередні": "Show previous",
  "Завантажити наявні записи під час першого запуску": "Download existing videos on the first run",
  "Активний": "Enabled",
  "Канал": "Channel",
@@ -733,7 +803,7 @@ function translate(root){
  const t=s=>dictionary[s]||english[s]||s;
  const walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
  let n;while(n=walk.nextNode()){
- if(n.parentElement.closest('.desc,.message,.jump,.path,.fullName,script,style,svg'))continue;
+ if(!n.parentElement.matches('.path > span,.desc .clip')&&n.parentElement.closest('.desc,.message,.jump,.path,.fullName,script,style,svg'))continue;
  const key=n.data.trim();if(key&&t(key)!==key)n.data=n.data.replace(key,t(key))
  }
  for(const e of [root,...root.querySelectorAll('[aria-label],[placeholder],[title]')]){
@@ -759,12 +829,13 @@ chrome.webview.addEventListener('message',({data:m})=>{
  if(initial||prevLang!==fields.language){initial=false;go(page)}
  else if(page===2)settingsBody();
  }
- if(m.records){
- records=m.records.map(r=>Object.assign(r,thumbs.get(r.id)||{}));renderList();renderBar();
- if($('modal').open&&$('modal').classList.contains('queueModal'))queue()
- }
+ if(m.records||m.recordsPatch)updateRecords(m);
  if(m.transfer){job=m.transfer;paused=job.paused;renderBar();presentWindow()}
- if(m.logs){logs=m.logs;if(page===3){const y=$('main').scrollTop;renderLog();$('main').scrollTop=y}}
+ if(m.logs||m.logsPatch){
+  if(m.logs)logs=m.logs;
+  else{const {prepend,drop}=m.logsPatch;logs=prepend.concat(logs.slice(0,logs.length-drop))}
+  if(page===3)renderEvents()
+ }
  if(m.schedule){plan=m.schedule;planFacts()}
  if(m.appearance){
   fields.theme=m.appearance.theme;
@@ -792,9 +863,12 @@ chrome.webview.addEventListener('message',({data:m})=>{
  }
  if(m.saved)toast('Налаштування збережено');
  if(m.thumb){
- const {id,src,size}=m.thumb,r=records.find(x=>x.id===id);
- thumbs.set(id,{img:src,size});
- if(r){Object.assign(r,thumbs.get(id));const el=document.querySelector('[data-id="'+id+'"]');if(el){el.querySelector('.preview').innerHTML=shot(r);el.querySelector('.size').textContent=amount(size)}}
+ const {id,src,size}=m.thumb,r=recordIndex.get(id);
+ if(r?.file){
+  thumbs.set(id,{folder:r.folder,img:src,size});Object.assign(r,thumbs.get(id));
+  const el=$('rec-'+id)?.closest('article');
+  if(el){el.querySelector('.preview').innerHTML=shot(r);for(const cell of el.querySelectorAll('.size,.detailSize'))cell.textContent=amount(size)}
+ }
  }
 });
 const header=document.querySelector('.header');

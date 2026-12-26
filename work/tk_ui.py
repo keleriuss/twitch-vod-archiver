@@ -298,11 +298,16 @@ class SetupWindow(tk.Toplevel):
         if height == self.winfo_height():
             return
         if WINDOWS:
-            # Tk still accounts for the removed caption when using wm geometry.
+            # SetWindowPos sizes the outer window; feeding it the client width
+            # shrinks the text on each Configure and triggers another reflow.
             import ctypes
+            from ctypes.wintypes import RECT
             user = ctypes.windll.user32
             hwnd = user.GetParent(self.winfo_id())
-            user.SetWindowPos(hwnd, 0, 0, 0, self.winfo_width(), height, 0x16)
+            outer, client = RECT(), RECT()
+            if user.GetWindowRect(hwnd, ctypes.byref(outer)) and user.GetClientRect(hwnd, ctypes.byref(client)):
+                frame_height = outer.bottom - outer.top - client.bottom
+                user.SetWindowPos(hwnd, 0, 0, 0, outer.right - outer.left, height + frame_height, 0x16)
         else:
             self.geometry(f"{self.winfo_width()}x{height}")
 
@@ -1752,7 +1757,7 @@ class TkApp(Studio, Controller):
                 self.vod_status.set(str(exc))
                 return
         job=f"{video}_clip_{start}_{end or 'end'}" if start or end else video
-        opts=dict(start=start,end=end,quality=(DEFAULTS["VOD_QUALITY"] if self.vod_quality.get() == tr(DEFAULTS["VOD_QUALITY"]) else self.vod_quality.get()),track=self.track.get(),unmute=self.unmute.get())
+        opts=dict(start=start,end=end,archive_mode=self._collect()['ARCHIVE_MODE'],quality=(DEFAULTS["VOD_QUALITY"] if self.vod_quality.get() == tr(DEFAULTS["VOD_QUALITY"]) else self.vod_quality.get()),track=self.track.get(),unmute=self.unmute.get())
         if job!=video: opts["skip_full"]=self.skip_full.get()
         if self._queue_vod(job,opts):
             self.vod_url.set("")

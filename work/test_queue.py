@@ -86,6 +86,111 @@ class QueueChecks(unittest.TestCase):
     def test_twitch_to_twitch(self):
         self.handoff("456")
 
+    def test_cancel_before_worker_import_and_resume_keeps_history(self):
+        marker = core.REQUEST_DIR / 'queue.stopped'
+        marker.write_text('987')
+        options = {'archive_mode':'disk', 'quality':'720p', 'start':1, 'end':6}
+        job = '123_clip_1_6'
+        self.assertTrue(app.App._queue_vod(self.ui, job, options))
+        self.assertEqual(core.remove_from_queue(job), 0)
+        self.assertTrue(marker.exists())
+        self.assertFalse((core.REQUEST_DIR / f'{job}.json').exists())
+        sys.argv.append('--resume-queue')
+        with patch.object(core,'process_vod') as process:
+            self.assertEqual(core.main(), 0)
+            process.assert_not_called()
+        entry = core.load_state()['seen'][job]
+        self.assertEqual(entry['status'], 'removed')
+        self.assertEqual(entry['stream_options']['start'], 1)
+        self.assertEqual(entry['archive_mode'], 'disk')
+
+    def test_cancel_pending_copy_does_not_erase_telegram_receipt(self):
+        entry = dict(status='ok', telegram_peer_id=-100123, parts_done=4)
+        core.save_state({'seen':{'123':entry}})
+        (core.REQUEST_DIR/'123.json').write_text('{"archive_mode":"disk"}')
+        self.assertEqual(core.remove_from_queue('123'), 0)
+        self.assertEqual(core.load_state()['seen']['123'], entry)
+
+    def test_update_during_commit_never_runs_superseded_telegram_request(self):
+        request = core.REQUEST_DIR/'123.json'
+        request.write_text('{"archive_mode":"telegram"}')
+        save = core.save_state
+        def replace_during_save(state, **kwargs):
+            save(state, **kwargs)
+            newer = request.with_suffix('.tmp')
+            newer.write_text('{"archive_mode":"disk"}')
+            newer.replace(request)
+        with patch.object(core, 'save_state', side_effect=replace_during_save):
+            self.assertEqual(core.merge_queue({'seen':{}}, [], False), [])
+        self.assertTrue(request.exists())
+        [job] = core.merge_queue(core.load_state(), [], False)
+        self.assertEqual(job['archive_mode'], 'disk')
+        self.assertFalse(request.exists())
+        core.STATE_FILE.write_text('{')
+        self.assertEqual(core.load_state()['seen']['123']['archive_mode'], 'disk')
+
+    def test_gui_does_not_confirm_a_concurrent_overwrite(self):
+        request = core.REQUEST_DIR/'123.json'
+        request.write_text('{"archive_mode":"disk"}')
+        with core.request_guard(core.REQUEST_DIR):
+            self.assertFalse(app.App._queue_vod(self.ui, '123', {'archive_mode':'telegram'}))
+        self.ui._notice.assert_called_once()
+        self.assertEqual(json.loads(request.read_text())['archive_mode'], 'disk')
+
+    def test_new_stream_options_apply_before_capture_not_over_checkpoint(self):
+        state = {'seen':{'123':{'status':'queued', 'stream_options':{'quality':'360p','track':False}}}}
+        options = {'archive_mode':'disk','quality':'1080p60','track':True}
+        (core.REQUEST_DIR/'123.json').write_text(json.dumps(options))
+        [job] = core.merge_queue(state, [], False)
+        self.assertEqual(job['stream_options'], {'quality':'1080p60','track':True})
+        folder = core.DOWNLOAD_DIR/'123'
+        folder.mkdir(parents=True)
+        (folder/'stream-checkpoint.json').touch()
+        self.ui._collect.return_value['DOWNLOAD_DIR'] = str(core.DOWNLOAD_DIR)
+        self.assertFalse(app.App._queue_vod(self.ui,'123',{**options,'quality':'360p'}))
+        self.assertFalse((core.REQUEST_DIR/'123.json').exists())
+
+    def test_save_sent_vod_to_disk_never_republishes(self):
+        src = core.DOWNLOAD_DIR/'123'/'vod.mp4'
+        src.parent.mkdir(parents=True)
+        src.write_bytes(b'complete')
+        entry = dict(status='ok', telegram_peer_id=-100123, parts_done=2, parts_total=2, archive_mode='telegram')
+        core.save_state({'seen':{'123':entry}})
+        self.assertTrue(app.App._queue_vod(self.ui,'123',{'archive_mode':'disk'}))
+        with patch.object(core,'TelegramClient') as client, patch.object(core,'validate_vod_file',return_value=(10,640,360,25)):
+            self.assertEqual(core.main(), 0)
+            client.assert_not_called()
+        saved = core.load_state()['seen']['123']
+        self.assertEqual(Path(saved['original_path']).read_bytes(), b'complete')
+        self.assertEqual((saved['status'], saved['archive_mode'], saved['telegram_peer_id']), ('ok','both',-100123))
+        self.assertFalse(app.App._queue_vod(self.ui,'123',{'archive_mode':'both'}))
+        self.assertFalse(app.App._queue_vod(self.ui,'123',{'archive_mode':'telegram'}))
+
+    def test_missing_sent_original_retries_only_disk_even_after_restart(self):
+        entry = dict(status='ok', archive_mode='telegram', parts_done=2, parts_total=2,
+                     telegram_peer_id=-100345, original_path=str(core.ARCHIVE_DIR/'missing.mp4'))
+        core.save_state({'seen':{'345':entry}})
+        self.assertTrue(app.App._queue_vod(self.ui,'345',{'archive_mode':'both','quality':'720p'}))
+        def capture(client, url, partial, checkpoint, options, **kwargs):
+            self.assertEqual(options['quality'], '720p')
+            partial.write_bytes(b'new capture')
+            checkpoint.write_text('{}')
+            return {'from':0, 'to':12, 'format':'720p', 'muted':0}
+        with patch.object(core, 'TelegramClient') as tg, patch.object(core.vod_stream, 'open_twitch'), \
+                patch.object(core, 'validate_vod_file', return_value=(12,640,360,25)):
+            with patch.object(core.vod_stream, 'record', side_effect=RuntimeError('offline')):
+                self.assertNotEqual(core.main(), 0)
+            failed = core.load_state()['seen']['345']
+            self.assertEqual((failed['archive_mode'], failed['telegram_done']), ('disk',True))
+            with patch.object(core.vod_stream, 'record', side_effect=capture):
+                self.assertEqual(core.main(), 0)
+            saved = core.load_state()['seen']['345']
+            self.assertEqual(Path(saved['original_path']).read_bytes(), b'new capture')
+            self.assertEqual(saved['telegram_peer_id'], -100345)
+            self.assertEqual(saved['parts_done'], 2)
+            self.assertEqual(saved['status'], 'ok')
+            tg.assert_not_called()
+
     def test_external_worker_to_clip(self):
         self.handoff("456_clip_5_10", external=True)
 

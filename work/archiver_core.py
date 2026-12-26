@@ -43,6 +43,7 @@ from pathlib import Path
 
 import requests
 import vod_stream
+from recording import request_conflict, request_guard
 import yt_dlp
 from telethon import TelegramClient, errors, functions, types, utils
 from yt_dlp.networking.exceptions import CertificateVerifyError, HTTPError, TransportError
@@ -254,7 +255,7 @@ def remove_from_queue(video_id: str, *, from_library: bool = False) -> int:
     lock = acquire_lock()
     if lock is None:
         return 4
-    with lock:
+    with lock, request_guard(REQUEST_DIR, wait=True):
         state = load_state()
         request = REQUEST_DIR / f"{video_id}.json"
         pause = REQUEST_DIR / f"{video_id}.pause"
@@ -265,7 +266,24 @@ def remove_from_queue(video_id: str, *, from_library: bool = False) -> int:
             entry = state["seen"].setdefault(video_id, {})
             entry["library_deleted"] = True
         elif entry is None or entry.get("status") in DONE_STATUSES:
-            return 2
+            if not request.is_file():
+                return 2
+            if entry is None:
+                try:
+                    options = json.loads(request.read_text(encoding='utf-8') or '{}')
+                except ValueError:
+                    options = {}
+                entry = state['seen'][video_id] = {}
+                if not isinstance(options, dict):
+                    options = {}
+                if video_id.startswith('file_') and isinstance(options.get('source_file'), str):
+                    entry.update(source_file=options['source_file'], source_size=options.get('size'),
+                                 source_mtime_ns=options.get('mtime_ns'), title=Path(options['source_file']).stem)
+                for field in ('local_clip', 'archive_mode', 'skip_full', 'skip_twitch_vod'):
+                    if field in options:
+                        entry[field] = options[field]
+                if not video_id.startswith('file_'):
+                    entry['stream_options'] = {k: options[k] for k in ('start','end','quality','track','unmute') if k in options}
         if entry.get("status") not in DONE_STATUSES:
             entry["status"] = "removed"
         entry.pop("priority", None)
@@ -276,7 +294,7 @@ def remove_from_queue(video_id: str, *, from_library: bool = False) -> int:
             write_state_file(STATE_FILE.with_suffix(".json.bak"), state)
             write_state_file(STATE_FILE, state)
         else:
-            save_state(state)
+            save_state(state, checkpoint=True)
             request.unlink(missing_ok=True)
             pause.unlink(missing_ok=True)
     return 0
@@ -349,6 +367,11 @@ def mark_full_vod_skipped(seen, job_id):
 
 
 def merge_queue(state: dict, archives: list[dict], discovered: bool, *, local_only=False) -> list[dict]:
+    with request_guard(REQUEST_DIR, wait=True):
+        return _merge_queue(state, archives, discovered, local_only=local_only)
+
+
+def _merge_queue(state, archives, discovered, *, local_only):
     seen = state["seen"]
     if discovered:
         for video in archives:
@@ -360,7 +383,7 @@ def merge_queue(state: dict, archives: list[dict], discovered: bool, *, local_on
             entry["channel"] = video.get("user_login") or STREAMER_LOGIN
         state["primed"] = True
         state["last_check"] = datetime.now().astimezone().isoformat(timespec="seconds")
-    requests_to_remove = []
+    requests_to_remove = {}
     for marker in REQUEST_DIR.glob("*.pause"):
         entry = seen.get(marker.stem)
         if entry and entry.get("status") not in (*DONE_STATUSES, "removed"):
@@ -372,7 +395,9 @@ def merge_queue(state: dict, archives: list[dict], discovered: bool, *, local_on
         if not re.fullmatch(vod_stream.JOB_ID, video_id):
             continue
         try:
-            raw = request.read_text(encoding="utf-8")
+            with request.open(encoding='utf-8') as source:
+                identity = os.fstat(source.fileno())
+                raw = source.read()
             options = json.loads(raw) if raw else {}
             if not isinstance(options, dict):
                 raise ValueError("JSON object required")
@@ -401,13 +426,29 @@ def merge_queue(state: dict, archives: list[dict], discovered: bool, *, local_on
         entry.pop("library_deleted", None)
         if entry.get("status") == "paused":
             if options.get("resume_paused") is not True:
-                requests_to_remove.append(request)
+                requests_to_remove[request] = identity
                 continue
             (REQUEST_DIR / f"{video_id}.pause").unlink(missing_ok=True)
             log.info(tr('Продовження за запитом користувача · %s'), entry.get("title") or video_id)
         if options and not options.get("resume_paused"):
-            if "archive_mode" in options and not entry.get("pending_album") and not entry.get("parts_done"):
-                entry["archive_mode"]=options.pop("archive_mode")
+            if not video_id.startswith('file_'):
+                conflict = request_conflict(entry, options, DOWNLOAD_DIR / video_id)
+                if conflict:
+                    # A stale request must neither start an older upload nor block unrelated jobs.
+                    log.warning('VOD %s: %s', video_id, conflict)
+                    if entry.get('status') not in INACTIVE_STATUSES:
+                        entry.update(status='paused', error=conflict)
+                    requests_to_remove[request] = identity
+                    continue
+            requested_mode = options.pop('archive_mode', None)
+            if not video_id.startswith('file_') and requested_mode in ('disk','both') and (
+                    entry.get('status') == 'ok' or entry.get('telegram_done')):
+                # A second destination is not permission to publish an already sent album again.
+                entry.update(telegram_done=True, archive_mode='disk', status='queued')
+            elif requested_mode and not entry.get('pending_album') and not entry.get('parts_done'):
+                entry['archive_mode'] = requested_mode
+                if entry.get('status') == 'local' and requested_mode == 'disk':
+                    entry['status'] = 'queued'
             if video_id.startswith("file_"):
                 if not entry.get("source_file"):
                     path = Path(options["source_file"])
@@ -422,8 +463,8 @@ def merge_queue(state: dict, archives: list[dict], discovered: bool, *, local_on
                 elif "source_file" in options and entry.get("status") != "ok":
                     # A fresh selection replaces the checkbox; a retry has no source_file.
                     entry.pop("skip_twitch_vod", None)
-            elif not (entry.get("parts_done") or entry.get("pending_album") or entry.get("original_path") or entry.get("stream_options")):
-                entry["stream_options"] = options
+            elif options:
+                entry['stream_options'] = {**(entry.get('stream_options') or {}), **options}
             if "_clip_" in video_id:
                 entry.setdefault("title", tr('Уривок {0}').format(video_id))
                 if "skip_full" in options:
@@ -434,10 +475,21 @@ def merge_queue(state: dict, archives: list[dict], discovered: bool, *, local_on
             entry.update(status="queued", priority=True)
             entry.pop("skipped_for_clip", None)
             entry.pop("invalid_downloads", None)
-        requests_to_remove.append(request)
-    save_state(state)
-    for request in requests_to_remove:
-        request.unlink(missing_ok=True)
+        requests_to_remove[request] = identity
+    # A fallback to the previous snapshot must not restore an older destination
+    # after the request file has been consumed.
+    save_state(state, checkpoint=bool(requests_to_remove))
+    superseded = set()
+    for request, original in requests_to_remove.items():
+        # A previous version of the GUI can still atomically replace a request without queue.lock.
+        try:
+            current = request.stat()
+            if os.path.samestat(current, original) and current.st_mtime_ns == original.st_mtime_ns:
+                request.unlink()
+            else:
+                superseded.add(request.stem)
+        except FileNotFoundError:
+            superseded.add(request.stem)
     pending_clips = {
         source_id for job, entry in seen.items()
         if (entry.get("status") == "paused" or entry.get("status") not in INACTIVE_STATUSES)
@@ -447,7 +499,7 @@ def merge_queue(state: dict, archives: list[dict], discovered: bool, *, local_on
     return sorted(
         (dict(entry, id=video_id) for video_id, entry in seen.items()
          if re.fullmatch(vod_stream.JOB_ID, str(video_id)) and entry.get("status") not in INACTIVE_STATUSES
-         and (video_id not in pending_clips or entry.get("priority"))),
+          and video_id not in superseded and (video_id not in pending_clips or entry.get("priority"))),
         key=lambda v: (not v.get("priority"), v.get("created_at") or ""),
     )
 
@@ -2091,14 +2143,17 @@ async def process_all(todo: list[dict], state: dict, discovered: bool = True, *,
                 else:
                     entry.pop("upload_stage", None)
                     entry.pop("decoded_sha256", None)
-                    entry["status"] = "local" if disk_only else "ok"
+                    already_sent = entry.pop('telegram_done', False)
+                    if already_sent:
+                        entry['archive_mode'] = 'both'
+                    entry["status"] = "local" if disk_only and not already_sent else "ok"
                     if not disk_only:
                         entry.pop("confirmed_albums", None)
                     entry.pop("error", None)
                     entry.pop("priority", None)
-                    if entry["status"] == "ok":
+                    if not disk_only:
                         mark_full_vod_skipped(seen, video_id)
-                pending_telegram = disk_only and (entry.get("parts_done", 0) > 0 or entry.get("pending_album") or entry.get("prepared_uploads"))
+                pending_telegram = disk_only and entry.get('status') != 'ok' and (entry.get("parts_done", 0) > 0 or entry.get("pending_album") or entry.get("prepared_uploads"))
                 cleanup = not pending_telegram and (DELETE_AFTER_UPLOAD or disk_only)
                 download_root = DOWNLOAD_DIR.resolve() if cleanup else None
                 tracked = download_root is not None and not TEST_MAX_MINUTES
