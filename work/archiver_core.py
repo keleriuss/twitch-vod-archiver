@@ -2069,7 +2069,8 @@ def session_ready(*, create=False):
 
 
 async def process_all(todo: list[dict], state: dict, discovered: bool = True, *,
-                      scheduled: bool = False, temporary_discovery: bool = False) -> tuple[int, int, bool]:
+                      scheduled: bool = False, temporary_discovery: bool = False,
+                      failure_times: dict[int, str] | None = None) -> tuple[int, int, bool]:
     global active_job_id
     seen = state["seen"]
     client, entity = None, None
@@ -2196,6 +2197,9 @@ async def process_all(todo: list[dict], state: dict, discovered: bool = True, *,
                 log.warning("VOD %s: %s", video_id, exc)
             except InvalidVod as exc:
                 failed += 1
+                detected = _alert_now()
+                if failure_times is not None:
+                    failure_times.setdefault(6, detected)
                 count = int(entry.get("invalid_downloads", 0))
                 if not isinstance(exc, InvalidArchiveVod):
                     count += 1
@@ -2205,6 +2209,7 @@ async def process_all(todo: list[dict], state: dict, discovered: bool = True, *,
                     entry.pop("priority", None)
                     if TG_NOTIFY_SELF and ARCHIVE_MODE != "disk":
                         entry["invalid_alert_pending"] = True
+                        entry["invalid_alert_at"] = detected
                     log.error(tr('VOD %s вилучено з автоматичної черги: %s'), video_id, exc)
                 else:
                     entry.update(status="failed", error=str(exc))
@@ -2215,7 +2220,10 @@ async def process_all(todo: list[dict], state: dict, discovered: bool = True, *,
                         await notify(tr('Архівацію зупинено. Дивись причину в журналі програми.'))
                     raise
                 failed += 1
-                temporary_failure |= is_temporary(exc)
+                transient = is_temporary(exc)
+                temporary_failure |= transient
+                if failure_times is not None:
+                    failure_times.setdefault(TEMPORARY_FAILURE if transient else 6, _alert_now())
                 entry["retries"] = int(entry.get("retries", 0)) + 1
                 entry["status"] = "failed"
                 entry["error"] = ((exc.stderr or "").strip()[-500:] or str(exc)
@@ -2271,16 +2279,53 @@ async def send_run_alert(text: str) -> bool:
         await client.disconnect()
 
 
-def record_run_result(code: int, scheduled: bool, detail: str | None = None) -> bool:
+def _alert_now() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def _alert_time(value) -> str:
+    try:
+        moment = datetime.fromisoformat(value)
+        offset = moment.strftime("%z")
+        if offset:
+            return moment.strftime("%d.%m.%Y %H:%M:%S") + f" (UTC{offset[:3]}:{offset[3:]})"
+    except (TypeError, ValueError):
+        pass
+    return tr('час не збережено')
+
+
+def _previous_schedule_succeeded() -> bool:
+    # Pre-1.2.2 could leave a delivered alert pending after a successful check.
+    try:
+        last = json.loads(LAST_RUN_FILE.read_text(encoding="utf-8"))
+        return isinstance(last, dict) and last.get("scheduled") is True and last.get("code") == 0
+    except (OSError, ValueError):
+        return False
+
+
+def record_run_result(code: int, scheduled: bool, detail: str | None = None, *, failed_at=None) -> bool:
     """Called while holding the worker lock. Keep the visible result even if state is damaged."""
-    result = {"finished_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+    result = {"finished_at": _alert_now(),
               "scheduled": scheduled, "code": code, "detail": detail or "", "run_id": active_run_id}
+    failed_at = failed_at or result["finished_at"]
     state, health = None, {}
     try:
         state = load_state()
         previous = state.get("run_health") or {}
         health = dict(previous)
+        # The acknowledgement below must mutate the object saved to disk, even
+        # when this run did not change the counters before the delivery attempt.
+        state["run_health"] = health
         notifications_enabled = TG_NOTIFY_SELF and ARCHIVE_MODE != "disk"
+        legacy = [key for key in ("pending_permanent", "pending_alert")
+                  if health.get(key) and key + "_at" not in health]
+        if legacy:
+            recovered = _previous_schedule_succeeded()
+            for key in legacy:
+                if recovered:
+                    health.pop(key)
+                else:
+                    health[key + "_at"] = None
         if scheduled:
             streak = int(health.get("scheduled_streak", 0)) + 1 if code == TEMPORARY_FAILURE else 0
             health["scheduled_streak"] = streak
@@ -2289,6 +2334,7 @@ def record_run_result(code: int, scheduled: bool, detail: str | None = None) -> 
                 health["alert_sent"] = False
             elif streak >= TEMPORARY_ALERT_AFTER and not health.get("alert_sent"):
                 health["pending_alert"] = streak
+                health["pending_alert_at"] = failed_at
             if code == 0:
                 health.pop("permanent_alert_sent", None)
             elif code != TEMPORARY_FAILURE:
@@ -2298,13 +2344,15 @@ def record_run_result(code: int, scheduled: bool, detail: str | None = None) -> 
                     5: tr('Не вдалося почати або завершити обробку черги.'),
                     6: tr('Один або кілька VOD не вдалося обробити.'),
                 }.get(code, tr('Архівацію перервано.'))
-                if reason != health.get("permanent_alert_sent"):
+                if reason != health.get("permanent_alert_sent") and (
+                        reason != health.get("pending_permanent") or not health.get("pending_permanent_at")):
                     health["pending_permanent"] = reason
+                    health["pending_permanent_at"] = failed_at
         if not notifications_enabled:
-            for key in ("pending_alert", "pending_permanent", "permanent_alert_sent", "alert_sent"):
+            for key in ("pending_alert", "pending_alert_at", "pending_permanent",
+                        "pending_permanent_at", "permanent_alert_sent", "alert_sent"):
                 health.pop(key, None)
         if health != previous:
-            state["run_health"] = health
             save_state(state)
     except (OSError, RuntimeError, ValueError, TypeError):
         log.exception(tr('Не вдалося зберегти лічильник збоїв архіватора.'))
@@ -2325,28 +2373,41 @@ def record_run_result(code: int, scheduled: bool, detail: str | None = None) -> 
     messages = []
     if pending:
         messages.append(tr('{0} тимчасових збоїв планового запуску поспіль.').format(pending))
+        messages.append(tr('Останній збій у серії — {0}').format(_alert_time(health.get("pending_alert_at"))))
     if permanent:
-        messages.append(tr('Помилка планового запуску. {0}').format(permanent))
+        messages.append(tr('Збій планового запуску — {0}').format(_alert_time(health.get("pending_permanent_at"))))
+        messages.append(permanent)
     if invalid:
-        ids = ", ".join(video_id for video_id, _ in invalid[:10])
+        ids = ", ".join(f"{video_id} ({_alert_time(entry.get('invalid_alert_at'))})"
+                        for video_id, entry in invalid[:10])
         remaining = tr(' та ще {0}').format(len(invalid) - 10) if len(invalid) > 10 else ""
         messages.append(tr('Записи зупинено через непридатний файл: {0}{1}. Перевір історію VOD.').format(ids, remaining))
     if not messages:
         return saved
-    messages.append(tr('Останній запуск завершився успішно.') if code == 0 else tr('Подробиці є в журналі програми.'))
+    messages.append(tr('Останній запуск завершився успішно — {0}').format(_alert_time(result["finished_at"]))
+                    if code == 0 else tr('Подробиці є в журналі програми.'))
     try:
-        if asyncio.run(asyncio.wait_for(send_run_alert("\n".join(messages)), timeout=15)):
-            if pending:
-                health.update(pending_alert=0, alert_sent=bool(health.get("scheduled_streak")))
-            if permanent:
-                health.pop("pending_permanent", None)
-                if code != 0 or not scheduled:
-                    health["permanent_alert_sent"] = permanent
-            for _, entry in invalid:
-                entry.pop("invalid_alert_pending", None)
-            save_state(state)
+        delivered = asyncio.run(asyncio.wait_for(send_run_alert("\n".join(messages)), timeout=15))
     except Exception:
         log.warning(tr('Telegram ще не прийняв сповіщення про збої. Повторю пізніше.'), exc_info=True)
+        return saved
+    if not delivered:
+        return saved
+    if pending:
+        health.update(pending_alert=0, alert_sent=bool(health.get("scheduled_streak")))
+        health.pop("pending_alert_at", None)
+    if permanent:
+        health.pop("pending_permanent", None)
+        health.pop("pending_permanent_at", None)
+        if code != 0 or not scheduled:
+            health["permanent_alert_sent"] = permanent
+    for _, entry in invalid:
+        entry.pop("invalid_alert_pending", None)
+        entry.pop("invalid_alert_at", None)
+    try:
+        save_state(state, checkpoint=True)
+    except (OSError, RuntimeError, ValueError, TypeError):
+        log.exception(tr('Telegram прийняв сповіщення, але не вдалося зберегти підтвердження.'))
     return saved
 
 
@@ -2406,6 +2467,7 @@ def main(*, scheduled: bool = False, configuration_error: str | None = None) -> 
         setup_logging()
         log.info(tr('=== Запуск ==='))
         active_run_id = secrets.token_hex(16)
+        failure_times = {}
         try:
             report_progress(tr('Підготовка до запуску'))
             try:
@@ -2413,12 +2475,12 @@ def main(*, scheduled: bool = False, configuration_error: str | None = None) -> 
                     log.error("%s", configuration_error)
                     code, detail = 2, configuration_error
                 else:
-                    code, detail = run_locked(scheduled=scheduled)
+                    code, detail = run_locked(scheduled=scheduled, failure_times=failure_times)
             except Exception:
                 log.exception(tr('Архівацію перервано'))
                 code, detail = 1, None
             report_progress(tr('Збереження результату'))
-            if record_run_result(code, scheduled, detail):
+            if record_run_result(code, scheduled, detail, failed_at=failure_times.get(code)):
                 try:
                     PROGRESS_FILE.unlink(missing_ok=True)
                 except OSError:
@@ -2428,7 +2490,7 @@ def main(*, scheduled: bool = False, configuration_error: str | None = None) -> 
         return code
 
 
-def run_locked(*, scheduled: bool = False) -> tuple[int, str | None]:
+def run_locked(*, scheduled: bool = False, failure_times: dict[int, str] | None = None) -> tuple[int, str | None]:
     stop = REQUEST_DIR / "queue.stopped"
     resume = not scheduled and "--resume-queue" in sys.argv and stop.exists()
     if stop.exists() and not resume:
@@ -2471,6 +2533,8 @@ def run_locked(*, scheduled: bool = False) -> tuple[int, str | None]:
         except Exception as exc:
             log.error("Twitch API: %s", exc)
             temporary_discovery = is_temporary(exc)
+            if failure_times is not None:
+                failure_times[TEMPORARY_FAILURE if temporary_discovery else 3] = _alert_now()
             archives, active_stream_id = [], None
 
     active_vods = {str(video["id"]) for video in archives
@@ -2526,7 +2590,7 @@ def run_locked(*, scheduled: bool = False) -> tuple[int, str | None]:
                 return 2, None
         ok, failed, temporary_processing = asyncio.run(process_all(
             todo, state, discovered or not discovery_enabled,
-            scheduled=scheduled, temporary_discovery=temporary_discovery))
+            scheduled=scheduled, temporary_discovery=temporary_discovery, failure_times=failure_times))
     except Exception as exc:
         log.error(tr('Обробку черги перервано: %s'), exc)
         log.debug(tr('Деталі помилки'), exc_info=True)

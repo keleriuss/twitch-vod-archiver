@@ -1,4 +1,4 @@
-# Twitch VOD Archiver · v1.2.1
+# Twitch VOD Archiver · v1.2.2
 
 [Українська](#українська) · [English](#english)
 
@@ -8,28 +8,27 @@
 
 **[Посібник користувача](work/README.md)** · [Як зібрати з коду](BUILD.md) · [Ліцензія](LICENSE)
 
-### Що нового у v1.2.1
+### Що нового у v1.2.2
 
-- Якщо відео вже надіслано в Telegram, додайте те саме посилання й виберіть збереження на диск. Програма збереже оригінал без повторної публікації, навіть після перезапуску.
-- Завдання можна скасувати відразу після додавання. До початку завантаження можна змінити якість і докачування. Якщо файли вже є, програма запропонує продовжити з попередніми параметрами.
-- В історії залишається канал, куди надіслано відео, навіть якщо ви змінили канал у налаштуваннях.
-- Бібліотека й журнал показують по 80 записів за раз. Пошук охоплює всю бібліотеку, а під час оновлення списку програма зберігає вибраний запис.
+- Після підтвердження від Telegram архіватор прибирає сповіщення про збій з черги. Наступні успішні перевірки більше не повторюють його.
+- У повідомленні видно дату й час збою з часовим поясом. Якщо Telegram прийняв повідомлення під час пізнішого успішного запуску, час завершення цього запуску вказано окремо.
+- Якщо попередня планова перевірка завершилася успішно, архіватор прибирає застарілі попередження без дати зі старої версії.
 
 Для нового інтерфейсу Windows потрібен Microsoft Edge WebView2 Runtime, для Linux — WebKitGTK 4.1 (від 2.40). У Debian 12 його можна встановити командою `sudo apt install libwebkit2gtk-4.1-0`. Без цієї бібліотеки Linux відкриває класичний інтерфейс.
 
-Для оновлення з v1.2.0 відкрийте **Налаштування → Про програму → Перевірити оновлення**. Якщо кнопки встановлення немає, скористайтеся [посібником](work/README.md).
+Для оновлення з v1.2.1 відкрийте **Налаштування → Про програму → Перевірити оновлення**. Якщо кнопки встановлення немає, скористайтеся [посібником](work/README.md).
 
 ### Завантаження
 
 | Пакунок | Як запустити |
 | --- | --- |
-| [Windows x64 · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.1/TwitchVODArchiver-v1.2.1-Windows-x64.zip) | Розпакуйте всю папку й запустіть `TwitchVODArchiver.exe`. |
-| [Linux x86-64 · TAR.GZ](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.1/TwitchVODArchiver-v1.2.1-Linux-x86_64.tar.gz) | Потрібні glibc 2.36+ та X11 або XWayland. Виконайте команди нижче без `sudo`. |
-| [Вихідний код · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.1/TwitchVODArchiver-v1.2.1-source.zip) | Код для обох систем, тести й сценарії збірки. |
-| [Контрольні суми SHA-256](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.1/SHA256SUMS.txt) | Для перевірки трьох архівів вище. |
+| [Windows x64 · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.2/TwitchVODArchiver-v1.2.2-Windows-x64.zip) | Розпакуйте всю папку й запустіть `TwitchVODArchiver.exe`. |
+| [Linux x86-64 · TAR.GZ](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.2/TwitchVODArchiver-v1.2.2-Linux-x86_64.tar.gz) | Потрібні glibc 2.36+ та X11 або XWayland. Виконайте команди нижче без `sudo`. |
+| [Вихідний код · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.2/TwitchVODArchiver-v1.2.2-source.zip) | Код для обох систем, тести й сценарії збірки. |
+| [Контрольні суми SHA-256](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.2/SHA256SUMS.txt) | Для перевірки трьох архівів вище. |
 
 ```bash
-tar -xzf TwitchVODArchiver-v1.2.1-Linux-x86_64.tar.gz
+tar -xzf TwitchVODArchiver-v1.2.2-Linux-x86_64.tar.gz
 ./TwitchVODArchiver/TwitchVODArchiver
 ```
 
@@ -88,28 +87,27 @@ Save entire Twitch recordings or clips to disk, Telegram or both. For a local vi
 
 **[User guide](work/GUIDE.en.md)** · [Build from source](BUILD.en.md) · [License](LICENSE)
 
-### What’s new in v1.2.1
+### What’s new in v1.2.2
 
-- To save a video already sent to Telegram, add the same link and choose disk storage. The app saves the original without posting again, even after a restart.
-- Cancel a job as soon as you add it. You can change quality and live VOD tracking before the download starts. If files already exist, the app prompts you to resume with the original settings.
-- History shows the channel that received the video even after you change the destination in Settings.
-- The library and log show 80 entries at a time. Search covers the entire library and the selected recording stays in view when the list updates.
+- Once Telegram confirms delivery, the archiver clears the alert from the queue. Later successful checks no longer repeat it.
+- Alerts show the date, time and UTC offset of the failure. If delivery succeeds during a later successful run, the message shows that run’s completion time separately.
+- The archiver clears undated alerts from older versions when the previous scheduled check succeeded.
 
 The new interface requires Microsoft Edge WebView2 Runtime on Windows or WebKitGTK 4.1 (2.40 or later) on Linux. On Debian 12, run `sudo apt install libwebkit2gtk-4.1-0`. Without this library Linux opens the classic interface.
 
-To update from v1.2.0, open **Settings → About → Check for updates**. If the install button is missing, see the [guide](work/GUIDE.en.md).
+To update from v1.2.1, open **Settings → About → Check for updates**. If the install button is missing, see the [guide](work/GUIDE.en.md).
 
 ### Downloads
 
 | Package | How to start |
 | --- | --- |
-| [Windows x64 · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.1/TwitchVODArchiver-v1.2.1-Windows-x64.zip) | Extract the entire folder and run `TwitchVODArchiver.exe`. |
-| [Linux x86-64 · TAR.GZ](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.1/TwitchVODArchiver-v1.2.1-Linux-x86_64.tar.gz) | Requires glibc 2.36+ and X11 or XWayland. Run the commands below without `sudo`. |
-| [Source code · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.1/TwitchVODArchiver-v1.2.1-source.zip) | Source, tests and build scripts for both platforms. |
-| [SHA-256 checksums](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.1/SHA256SUMS.txt) | Verify the three archives above. |
+| [Windows x64 · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.2/TwitchVODArchiver-v1.2.2-Windows-x64.zip) | Extract the entire folder and run `TwitchVODArchiver.exe`. |
+| [Linux x86-64 · TAR.GZ](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.2/TwitchVODArchiver-v1.2.2-Linux-x86_64.tar.gz) | Requires glibc 2.36+ and X11 or XWayland. Run the commands below without `sudo`. |
+| [Source code · ZIP](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.2/TwitchVODArchiver-v1.2.2-source.zip) | Source, tests and build scripts for both platforms. |
+| [SHA-256 checksums](https://github.com/keleriuss/twitch-vod-archiver/releases/download/v1.2.2/SHA256SUMS.txt) | Verify the three archives above. |
 
 ```bash
-tar -xzf TwitchVODArchiver-v1.2.1-Linux-x86_64.tar.gz
+tar -xzf TwitchVODArchiver-v1.2.2-Linux-x86_64.tar.gz
 ./TwitchVODArchiver/TwitchVODArchiver
 ```
 

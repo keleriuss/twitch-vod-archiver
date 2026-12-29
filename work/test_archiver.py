@@ -1544,6 +1544,95 @@ class ArchiverChecks(unittest.TestCase):
                 self.assertIn("Заповни налаштування Twitch", app.last_run_label())
                 self.assertEqual(notify.await_count, 2)
 
+    def _alert_sandbox(self, *responses):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.multiple(core, STATE_FILE=root / "state.json",
+            LAST_RUN_FILE=root / "last-run.json", ARCHIVE_MODE="telegram", TG_NOTIFY_SELF=True,
+            TG_API_ID="1", TG_API_HASH="hash"))
+        return self.enterContext(patch.object(core, "send_run_alert", new_callable=AsyncMock,
+                                             side_effect=responses))
+
+    def test_worker_alert_uses_twitch_failure_time_before_saving_result(self):
+        notify = self._alert_sandbox(True)
+        root = core.STATE_FILE.parent
+        with patch.multiple(core, LOCK_FILE=root/"lock", REQUEST_DIR=root/"requests",
+                            DOWNLOAD_DIR=root/"downloads", PROGRESS_FILE=root/"progress.json",
+                            STREAMER_LOGIN="channel", CLIENT_ID="client", CLIENT_SECRET="test",
+                            TG_CHANNEL="test", MANUAL_DISK_ONLY=False), patch.dict(os.environ), \
+                patch.object(core, "setup_logging"), patch.object(core, "Twitch") as twitch, \
+                patch.object(core, "_alert_now", side_effect=[
+                    "2026-12-22T21:44:44+02:00", "2026-12-22T21:45:08+02:00"]):
+            twitch.return_value.user_id.side_effect = core.requests.exceptions.SSLError("EOF")
+            self.assertEqual(core.main(scheduled=True), 3)
+        self.assertIn("22.12.2026 21:44:44", notify.await_args.args[0])
+        self.assertIn("21:45:08", core.LAST_RUN_FILE.read_text(encoding="utf-8"))
+
+    def test_delayed_twitch_alert_ack_survives_restart_and_backup(self):
+        notify = self._alert_sandbox(TimeoutError(), True)
+        when = "2026-12-22T21:44:44+02:00"
+        with patch.object(core, "_alert_now", return_value="2026-12-22T21:45:08+02:00"):
+            core.record_run_result(3, True, failed_at=when)
+        self.assertEqual(core.load_state()["run_health"]["pending_permanent_at"], when)
+        with patch.object(core, "_alert_now", return_value="2026-12-29T13:58:11+02:00"):
+            core.record_run_result(0, True)
+        message = notify.await_args.args[0]
+        self.assertIn("22.12.2026 21:44:44 (UTC+02:00)", message)
+        self.assertIn("29.12.2026 13:58:11", message)
+        for path in (core.STATE_FILE, core.STATE_FILE.with_suffix(".json.bak")):
+            health = core.read_state_file(path)["run_health"]
+            self.assertNotIn("pending_permanent", health)
+            self.assertNotIn("pending_permanent_at", health)
+        core.record_run_result(0, True)
+        self.assertEqual(notify.await_count, 2)
+
+    def test_already_recovered_legacy_alert_is_retired_before_next_check(self):
+        notify = self._alert_sandbox(True)
+        core.save_state({"seen": {}, "run_health": {"scheduled_streak": 0, "alert_sent": False,
+                         "pending_permanent": "Не вдалося перевірити Twitch."}})
+        core.write_state_file(core.LAST_RUN_FILE, {"scheduled": True, "code": 0})
+        core.record_run_result(0, True)
+        notify.assert_not_awaited()
+        self.assertNotIn("pending_permanent", core.load_state()["run_health"])
+        core.record_run_result(3, True, failed_at="2026-12-30T06:07:08+02:00")
+        self.assertIn("30.12.2026 06:07:08", notify.await_args.args[0])
+
+    def test_legacy_alert_without_confirmed_recovery_is_not_backdated(self):
+        notify = self._alert_sandbox(False, True)
+        core.save_state({"seen": {}, "run_health": {"pending_permanent": "Twitch"}})
+        core.record_run_result(0, True)
+        core.record_run_result(0, True)
+        self.assertIn("час не збережено", notify.await_args.args[0])
+        core.record_run_result(0, True)
+        self.assertEqual(notify.await_count, 2)
+
+    def test_alert_retry_keeps_first_failure_and_resets_after_recovery(self):
+        notify = self._alert_sandbox(False, True, True)
+        with patch("ui_language.language", "en"):
+            for day in (2, 3, 4):
+                core.record_run_result(3, True, failed_at=f"2026-07-0{day}T23:59:59+03:00")
+            self.assertEqual(notify.await_count, 2)
+            self.assertIn("Scheduled run failed — 02.07.2026 23:59:59 (UTC+03:00)", notify.await_args.args[0])
+            core.record_run_result(0, True)
+            core.record_run_result(3, True, failed_at="2026-07-06T01:02:03+03:00")
+            self.assertIn("06.07.2026 01:02:03", notify.await_args.args[0])
+
+    def test_temporary_failure_series_and_invalid_file_keep_their_own_times(self):
+        notify = self._alert_sandbox(False, True)
+        for day in range(1, core.TEMPORARY_ALERT_AFTER+1):
+            core.record_run_result(core.TEMPORARY_FAILURE, True, failed_at=f"2026-11-{day:02}T13:05:00+02:00")
+        state = core.load_state()
+        state["seen"]["123"] = dict(status="invalid", invalid_alert_pending=True,
+                                    invalid_alert_at="2026-11-02T09:30:02+02:00")
+        core.save_state(state)
+        core.record_run_result(0, False)
+        message = notify.await_args.args[0]
+        self.assertIn("04.11.2026 13:05:00", message)
+        self.assertIn("02.11.2026 09:30:02", message)
+        self.assertNotIn("pending_alert_at", core.load_state()["run_health"])
+        self.assertNotIn("invalid_alert_at", core.load_state()["seen"]["123"])
+        core.record_run_result(0, True)
+        self.assertEqual(notify.await_count, 2)
+
     def test_permanent_scheduled_alert_is_deduplicated(self):
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as folder:
             root = Path(folder)
@@ -2027,7 +2116,7 @@ class ArchiverChecks(unittest.TestCase):
     def test_worker_interrupt_leaves_dated_progress_without_a_result(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            def interrupted(*, scheduled):
+            def interrupted(*, scheduled, failure_times):
                 self.assertTrue(scheduled)
                 core.report_progress("Нарізання для Telegram")
                 raise KeyboardInterrupt

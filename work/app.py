@@ -33,8 +33,8 @@ if os.name == "nt":
     import windows_notifications
 
 
-VERSION = "1.2.1"
-BUILD = 84
+VERSION = "1.2.2"
+BUILD = 85
 
 
 def version_label():

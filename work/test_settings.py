@@ -193,7 +193,7 @@ class SettingsChecks(unittest.TestCase):
                 patch.object(core, "run_locked", return_value=(0, None)) as work, \
                 patch.object(core, "send_run_alert", new_callable=AsyncMock) as alert:
             self.assertEqual(app.run_once(scheduled=True), 0)
-            work.assert_called_once_with(scheduled=True)
+            work.assert_called_once_with(scheduled=True, failure_times={})
             self.config.write_text('{"TG_API_HASH":{"dpapi":"!!!"}}', encoding="utf-8")
             self.assertEqual(app.run_once(scheduled=True), 2)
             work.assert_called_once()

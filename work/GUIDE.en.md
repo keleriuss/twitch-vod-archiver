@@ -1,6 +1,6 @@
-# Twitch VOD Archiver v1.2.1 · User guide
+# Twitch VOD Archiver v1.2.2 · User guide
 
-[Українська](README.md) · [Download v1.2.1](https://github.com/keleriuss/twitch-vod-archiver/releases/tag/v1.2.1)
+[Українська](README.md) · [Download v1.2.2](https://github.com/keleriuss/twitch-vod-archiver/releases/tag/v1.2.2)
 
 Windows requires Microsoft Edge WebView2 Runtime. The app uses native Windows file and folder dialogs. If WebView2 is unavailable, install or repair it and restart the app. The Linux interface uses Tkinter. Start `TwitchVODArchiver.exe` in the build folder. On Windows, the app opens **Schedule**. To add a recording manually, go to **Library**.
 
@@ -13,18 +13,18 @@ Windows requires Microsoft Edge WebView2 Runtime. The app uses native Windows fi
 
 ## 2. Startup and language
 
-**Windows x64.** Extract all of `TwitchVODArchiver-v1.2.1-Windows-x64.zip` and run `TwitchVODArchiver.exe`. Drag the window by the title or an empty area of the top bar. The window controls are on the same bar.
+**Windows x64.** Extract all of `TwitchVODArchiver-v1.2.2-Windows-x64.zip` and run `TwitchVODArchiver.exe`. Drag the window by the title or an empty area of the top bar. The window controls are on the same bar.
 
 **Linux x86-64.** You need glibc 2.36 or later and X11 or XWayland. For the new desktop interface, install WebKitGTK 4.1 (2.40 or later). On Debian 12, run `sudo apt install libwebkit2gtk-4.1-0`. From your downloads directory, run the following commands without `sudo`. To open saved files, install `xdg-open` and set a default video player.
 
 ```bash
-tar -xzf TwitchVODArchiver-v1.2.1-Linux-x86_64.tar.gz
+tar -xzf TwitchVODArchiver-v1.2.2-Linux-x86_64.tar.gz
 ./TwitchVODArchiver/TwitchVODArchiver
 ```
 
 The first launch selects Ukrainian for Ukrainian or Russian Windows and English for other languages. Change the language in **Settings → Language**. Use the sun or moon in the top bar to switch themes.
 
-**Settings → About** shows the public version and the local build number, **1.2.1 (84)**.
+**Settings → About** shows the public version and the local build number, **1.2.2 (85)**.
 
 ### About
 
@@ -103,6 +103,8 @@ Under **Schedule**, enter a local time such as `09:00` and enable **Daily VOD ch
 - In **Download settings**, decide before the first check whether to include existing recordings. With this option off, the first check records them as already seen and later checks look for new ones. A separate option lets automatic checks keep downloading active VODs.
 - **Check channel** starts discovery and queue processing. **Check schedule** only refreshes the scheduler card. A temporary scheduled failure can trigger up to three retries at five-minute intervals.
 
+Telegram alerts show the local date, time and UTC offset of the failure. If delivery succeeds during a later successful run, its completion time is shown separately. The archiver removes the alert from the queue once Telegram confirms delivery.
+
 **Windows.** Task Scheduler runs when the computer is on and you are signed in. In addition to the daily run, it checks one minute after sign-in. The task waits for a network connection and can catch up on a missed run. If this copy's window is closed, a notification with the stream title appears when a scheduled download starts. If the window is open or minimized, check progress there. After the first notification, change preferences in **System → Notifications → Twitch VOD Archiver**.
 
 **Linux.** Scheduling requires `systemd --user`. The timer works with the window closed while your user service manager is running and can catch up on a missed run. The installer does not create a schedule or enable unattended operation after logout. Inspect the timer and service log with these commands.
@@ -161,7 +163,7 @@ sudo apt install python3 python3-tk python3-venv ffmpeg xdg-utils gcc pkg-config
 
 On Fedora, use `sudo dnf install python3 python3-tkinter ffmpeg-free xdg-utils gcc pkgconf-pkg-config webkit2gtk4.1-devel`. Check for libx264 support for local clips. On Arch, use `sudo pacman -Syu python python-virtualenv sqlite tk ffmpeg xdg-utils gcc pkgconf webkit2gtk-4.1`.
 
-Extract `TwitchVODArchiver-v1.2.1-source.zip`. Run the command below from the extracted project root without `sudo`. The installer creates a virtual environment and an application menu entry. You can also use the launch command it prints.
+Extract `TwitchVODArchiver-v1.2.2-source.zip`. Run the command below from the extracted project root without `sudo`. The installer creates a virtual environment and an application menu entry. You can also use the launch command it prints.
 
 ```bash
 python3 work/install_linux.py
@@ -171,6 +173,6 @@ The default application and data directory is `${XDG_DATA_HOME:-$HOME/.local/sha
 
 ## 12. License and sources
 
-Twitch VOD Archiver is licensed under GNU GPL version 3 only (`GPL-3.0-only`), without warranty to the extent permitted by law. See LICENSE for the full terms. Find the source code and build instructions for v1.2.1 on the [releases page](https://github.com/keleriuss/twitch-vod-archiver/releases/tag/v1.2.1).
+Twitch VOD Archiver is licensed under GNU GPL version 3 only (`GPL-3.0-only`), without warranty to the extent permitted by law. See LICENSE for the full terms. Find the source code and build instructions for v1.2.2 on the [releases page](https://github.com/keleriuss/twitch-vod-archiver/releases/tag/v1.2.2).
 
 Third-party components retain their own licenses. Find the FFmpeg 8.1.4 and x264 source archives, license notices and build script in `licenses/FFmpeg` on Windows and `licenses` on Linux.
